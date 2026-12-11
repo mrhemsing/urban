@@ -1,0 +1,15 @@
+const tabs=['Today & this week','Meetings','Projects & goals','Training & routines'];
+const teams=['CSR','Technicians','Vets','VA'];
+let active=0;
+const done=new Set();
+const content=document.querySelector('#content');
+const team=document.querySelector('#team');
+function element(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;}
+function card(title){const e=element('article','',content);element('h2',title,e);return e;}
+function check(parent,text,key){const label=element('label','',parent);label.className='row';const input=document.createElement('input');input.type='checkbox';input.checked=done.has(key);label.append(input);element('span',text,label);input.onchange=()=>{input.checked?done.add(key):done.delete(key);document.querySelectorAll('progress').forEach(p=>{p.value=JSON.parse(p.dataset.keys).filter(k=>done.has(k)).length;p.setAttribute('aria-label',`${p.value} of ${p.max} steps complete`);});};}
+function render(){content.replaceChildren();document.querySelector('#heading').textContent=tabs[active];document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));const selected=team.value==='All teams'?teams:[team.value];
+if(active===0){const a=card('Your recurring rhythm');[['Daily','Review clinic priorities'],['Weekly','Review team training progress'],['Monthly','Review clinic goals']].forEach(([cadence,title])=>check(a,`${cadence} · ${title}`,cadence));const b=card('Team follow-ups');selected.forEach(t=>check(b,`${t} · Prepare next check-in`,t+'follow'));}
+if(active===1){selected.forEach(t=>{const a=card(t+' check-in');element('p','Sample meeting · Date to be scheduled',a);element('h3','Agenda',a);element('p','What is working? Where are handoffs getting stuck? What support is needed?',a);check(a,'Prepare training questions',t+'agenda');element('p','Follow-up: agree on one improvement to review next week.',a);});}
+if(active===2){['Staff retraining','Clinic workflow','Opening & closing checklists'].forEach((title,i)=>{const a=card(title);element('p','Current project · Clinic-wide',a);const keys=[0,1,2].map(n=>'project'+i+n);const p=element('progress','',a);p.max=3;p.value=keys.filter(k=>done.has(k)).length;p.dataset.keys=JSON.stringify(keys);p.setAttribute('aria-label',`${p.value} of 3 steps complete`);['Outline current process','Draft improvement checklist','Trial and review with team'].forEach((s,n)=>check(a,s,keys[n]));});const a=card('Later goals');element('p','Ideas to revisit when current projects are complete.',a);element('p','Build a consistent onboarding programme',a);}
+if(active===3){selected.forEach(t=>{const a=card(t+' training');element('p','Sample structure · Adapt to your clinic protocols',a);['Review current workflow','Identify retraining needs','Practise updated checklist','Review progress at next check-in'].forEach((s,n)=>check(a,s,t+'training'+n));});}}
+tabs.forEach((title,i)=>{const b=element('button',title,document.querySelector('nav'));b.type='button';b.onclick=()=>{active=i;render();};});team.onchange=render;render();
