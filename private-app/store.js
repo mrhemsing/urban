@@ -1,0 +1,65 @@
+import {initializeApp} from 'firebase/app';
+import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, setPersistence, browserSessionPersistence, reauthenticateWithPopup} from 'firebase/auth';
+import {getFirestore, doc, collection, getDoc, onSnapshot} from 'firebase/firestore';
+import {validate} from './domain.js';
+import {writeRecord} from './data.js';
+export async function createStore(config) {
+  const app=initializeApp(config.firebase);
+  const auth=getAuth(app);
+  await setPersistence(auth,browserSessionPersistence);
+  const db=getFirestore(app);
+  let current=null;
+  let unsubscribe=()=>{};
+  let generation=0;
+  return {
+    observe(onState,onData,onError) {
+      return onAuthStateChanged(auth,async user=>{
+        const run=++generation;
+        unsubscribe(); unsubscribe=()=>{}; current=null;
+        onData([]); onState({state:user?'checking':'signed-out'});
+        if(!user) return;
+        try {
+          if(!user.emailVerified) throw new Error('Use a verified Google account.');
+          const access=await getDoc(doc(db,'access','owner'));
+          if(!access.exists()||access.data().uid!==user.uid) throw new Error('This account has not been approved for Urban.');
+          if(run!==generation) return;
+          current=user;
+          onState({state:'signed-in',email:user.email});
+          unsubscribe=onSnapshot(collection(db,'users',user.uid,'records'), snapshot=>{
+            if(run!==generation) return;
+            try {
+              const records=snapshot.docs.map(d=>{
+                const value=d.data(); validate(value);
+                return {...value,id:d.id};
+              });
+              onData(records);
+            } catch(error) {onError(new Error('A saved record could not be read. Contact the app administrator.'));}
+          }, error=>{
+            if(run!==generation) return;
+            current=null; onData([]); onState({state:'denied'});onError(error);
+          });
+        }catch(error){if(run===generation){onState({state:'denied'});onError(error);}}
+      });
+    },
+    async login(){const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);},
+    async logout(){generation++;unsubscribe();current=null;await signOut(auth);},
+    async save(record) {
+      if(!current) throw new Error('Sign in with the approved account first.');
+      return writeRecord(db,current.uid,record);
+    },
+    async calendarToken(){
+      if(!current) throw new Error('Sign in first.');
+      const user=current;
+      const run=generation;
+      const provider=new GoogleAuthProvider();
+      provider.addScope('https://www.googleapis.com/auth/calendar.calendarlist.readonly');
+      provider.addScope('https://www.googleapis.com/auth/calendar.events');
+      provider.setCustomParameters({login_hint:current.email,prompt:'consent'});
+      const result=await reauthenticateWithPopup(user,provider);
+      if(run!==generation || current?.uid!==user.uid) throw new Error('Your sign-in changed. Connect the calendar again.');
+      const credential=GoogleAuthProvider.credentialFromResult(result);
+      if(!credential?.accessToken) throw new Error('Google Calendar permission was not granted.');
+      return {token:credential.accessToken,uid:user.uid};
+    }
+  };
+}

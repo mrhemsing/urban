@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Urban | Private manager workspace</title>  <script type="module" crossorigin src="./assets/index-B8bXablv.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BX2LtPZY.css">
+</head>
+<body><header><a class="brand" href="./">URBAN<span> /</span></a><span>MANAGER WORKSPACE</span><button id="logout" hidden>Sign out</button></header>
+<div id="gate" class="gate"><small>YOUR PRIVATE WORKSPACE</small><h1>Your clinic. A clearer day.</h1><p id="gate-text">Checking app setup…</p><button id="login" class="primary" hidden>Sign in with Google</button><p><a href="../demo.html?v=2">View the sample demo</a></p></div>
+<div id="app" class="shell" hidden><aside><p class="nav-label">YOUR WORKSPACE</p><nav aria-label="Workspace sections"></nav><p id="identity" class="sidebar-note"></p></aside><main>
+<div class="intro"><small>URBAN ANIMAL HOSPITAL</small><h1>Your clinic. A clearer day.</h1><p class="muted">Your records, saved privately and kept in sync.</p></div>
+<div class="section-head"><div><h2 id="heading" tabindex="-1">Today & tasks</h2><p id="description" class="muted"></p></div><button id="add" class="primary">Add task</button></div>
+<div id="filters" class="filters"><label>Team <select id="team"></select></label><label>Search <input id="search" type="search" placeholder="Search this section"></label><label><input id="archived" type="checkbox"> Show archived</label></div>
+<section id="content" class="grid" aria-labelledby="heading"></section><footer>Signed-in records are stored in your private workspace. Sign out when using a shared device.</footer></main></div>
+<p id="message" class="message" role="status" aria-live="polite"></p>
+<dialog id="editor"><form id="edit-form"><div class="section-head"><h2 id="editor-heading">Add record</h2><button type="button" id="close-editor" aria-label="Close editor">Close</button></div><div id="fields"></div><p id="form-error" role="alert"></p><div class="actions"><button type="submit" class="primary" id="save">Save</button><button type="button" id="cancel">Cancel</button></div></form></dialog></body></html>

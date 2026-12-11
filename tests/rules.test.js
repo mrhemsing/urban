@@ -1,0 +1,51 @@
+import test,{before,after} from 'node:test';
+import fs from 'node:fs';
+import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
+import {doc,setDoc,getDoc,getDocs,collection,updateDoc,deleteDoc,serverTimestamp} from 'firebase/firestore';
+import {blank} from '../private-app/domain.js';
+let env;
+before(async()=>{
+ env=await initializeTestEnvironment({projectId:'demo-urban-manager',firestore:{host:'127.0.0.1',port:8088,rules:fs.readFileSync('firestore.rules','utf8')}});
+ await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),'access/owner'),{uid:'owner'}));
+});
+after(async()=>{await env?.cleanup();});
+const db=(uid,verified=true)=>uid?env.authenticatedContext(uid,{email_verified:verified,email:'sample@example.test'}).firestore():env.unauthenticatedContext().firestore();
+const record=()=>({...blank('task'),title:'Private task',version:1,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+test('unauthenticated, unapproved and unverified users cannot read/write private records',async()=>{
+ for(const client of [db(null),db('other'),db('owner',false)]){
+  await assertFails(getDocs(collection(client,'users/owner/records')));await assertFails(setDoc(doc(client,'users/owner/records/forbidden'),record()));await assertFails(getDoc(doc(client,'access/owner')));
+ }
+});
+test('approved owner can create and read own records, not another user namespace',async()=>{
+ const client=db('owner');await assertSucceeds(getDoc(doc(client,'access/owner')));await assertSucceeds(setDoc(doc(client,'users/owner/records/task'),record()));await assertSucceeds(getDocs(collection(client,'users/owner/records')));await assertFails(setDoc(doc(client,'users/other/records/task'),record()));await assertFails(getDoc(doc(client,'users/other/records/task')));
+});
+test('no client, including owner, can grant themselves access or delete records',async()=>{
+ for(const client of [db('owner'),db('other')])await assertFails(setDoc(doc(client,'access/owner'),{uid:'other'}));await assertFails(deleteDoc(doc(db('owner'),'users/owner/records/task')));
+});
+test('schema rejects unknown fields, wrong kinds, repeat misuse and oversized text',async()=>{
+ const ref=doc(db('owner'),'users/owner/records/schema');
+ for(const data of [{...record(),admin:true},{...record(),kind:'secret'},{...record(),title:''},{...record(),body:'x'.repeat(20001)},{...record(),kind:'staff',repeat:'daily'},{...record(),version:7},{...record(),amount:-1}])await assertFails(setDoc(ref,data));
+});
+test('updates preserve kind and created timestamp and require next version',async()=>{
+ const ref=doc(db('owner'),'users/owner/records/edit');await assertSucceeds(setDoc(ref,record()));
+ await assertFails(updateDoc(ref,{title:'Bad version',version:1,updatedAt:serverTimestamp()}));
+ await assertFails(updateDoc(ref,{kind:'hr',version:2,updatedAt:serverTimestamp()}));
+ await assertFails(updateDoc(ref,{createdAt:serverTimestamp(),version:2,updatedAt:serverTimestamp()}));
+ await assertSucceeds(updateDoc(ref,{title:'Updated',status:'archived',version:2,updatedAt:serverTimestamp()}));
+ await assertSucceeds(updateDoc(ref,{status:'active',version:3,updatedAt:serverTimestamp()}));
+});
+
+// Exercise the exact write function used by the app against the emulator.
+test('two independent clients share saved records and stale edits cannot overwrite newer work',async()=>{
+ const {writeRecord}=await import('../private-app/data.js');
+ const first=db('owner');const second=db('owner');
+ const id=await writeRecord(first,'owner',{...blank('staff'),title:'Staff across devices',team:'CSR'});
+ const remote=await getDoc(doc(second,`users/owner/records/${id}`));
+ if(!remote.exists()||remote.data().title!=='Staff across devices')throw new Error('Second client did not receive record');
+ const copy={...remote.data(),id};
+ await writeRecord(second,'owner',{...copy,body:'Updated on second client'});
+ let rejected=false;try{await writeRecord(first,'owner',{...copy,body:'Stale edit'});}catch(e){rejected=/changed on another device/.test(e.message);}
+ if(!rejected)throw new Error('Stale edit was not rejected');
+ const latest=await getDoc(doc(first,`users/owner/records/${id}`));
+ if(latest.data().body!=='Updated on second client'||latest.data().version!==2)throw new Error('Conflict protection failed');
+});

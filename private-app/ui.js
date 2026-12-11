@@ -1,0 +1,151 @@
+import {TEAMS, LABELS, blank, validate, dateString, completeTask, stepsFromText, filtered} from './domain.js';
+export const SECTIONS = [
+  ['Today & tasks','task','One-off and repeating tasks. Completing a repeat advances its due date.'],
+  ['Calendar',null,'Connect only the dedicated Urban account and choose its work calendar.'],
+  ['Meetings & notes','meeting','Meeting agendas, notes and follow-ups.'],
+  ['Projects & goals','project','Current projects, checklist progress and goals for later.'],
+  ['Staff directory','staff','Individual profiles and the records linked to each person.'],
+  ['HR','hr','Private onboarding, review and leave notes.'],
+  ['Training & checklists','training','Team and individual training progress.'],
+  ['Protocols & library','protocol','Clinic procedures and document references.'],
+  ['Financials','finance','Expenses and financial review notes.']
+];
+export class WorkspaceUI {
+  constructor(document,store,calendar){
+    this.d=document;this.store=store;this.calendar=calendar;this.records=[];this.active=0;this.personId='';this.editing=null;this.busy=false;this.session=0;
+    this.content=this.$('#content');this.dialog=this.$('#editor');
+    SECTIONS.forEach(([title],i)=>this.button(this.$('nav'),title,()=>this.go(i)));
+    TEAMS.forEach(team=>{const o=this.el('option',team,this.$('#team'));o.value=team;});
+    this.$('#team').onchange=()=>{this.personId='';this.render();};
+    this.$('#search').oninput=()=>this.render();this.$('#archived').onchange=()=>this.render();
+    this.$('#add').onclick=()=>this.openEditor(SECTIONS[this.active][1]);
+    this.$('#cancel').onclick=this.$('#close-editor').onclick=()=>this.closeEditor();
+    this.dialog.addEventListener('cancel',e=>{if(this.busy)e.preventDefault();});
+    this.$('#edit-form').onsubmit=e=>{e.preventDefault();this.saveEditor();};
+  }
+  $(selector){return this.d.querySelector(selector);}
+  el(tag,text,parent,className){const e=this.d.createElement(tag);e.textContent=text;if(className)e.className=className;parent.append(e);return e;}
+  button(parent,label,handler,primary=false){const b=this.el('button',label,parent,primary?'primary':'');b.type='button';b.onclick=handler;return b;}
+  card(title,wide=false){const a=this.el('article','',this.content,wide?'wide':'');if(title)this.el('h2',title,a);return a;}
+  message(text){this.$('#message').textContent=text;}
+  setRecords(records){this.records=records;this.render();}
+  clear(){this.session++;this.records=[];this.personId='';this.editing=null;this.calendar.disconnect();this.dialog.close();this.$('#fields').replaceChildren();this.$('#search').value='';this.$('#identity').textContent='';this.content.replaceChildren();this.message('');}
+  go(index,personId=''){this.active=index;this.personId=personId;this.$('#search').value='';this.render();this.$('#heading').focus();}
+  render(){
+    const [title,kind,description]=SECTIONS[this.active];
+    this.content.replaceChildren();this.$('#heading').textContent=title;this.$('#description').textContent=description;
+    this.d.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===this.active)));
+    this.$('#add').hidden=!kind;this.$('#add').textContent=`Add ${LABELS[kind]?.toLowerCase()||'record'}`;
+    this.$('#filters').hidden=this.active===1;
+    if(this.active===1){this.renderCalendar();return;}
+    if(this.personId && this.active===4){this.renderPerson();return;}
+    let records=filtered(this.records,{kind,team:this.$('#team').value,query:this.$('#search').value,archived:this.$('#archived').checked});
+    if(this.active===2){records.push(...filtered(this.records,{kind:'note',team:this.$('#team').value,query:this.$('#search').value,archived:this.$('#archived').checked}));
+      const a=this.card('Meeting notes & general notes',true);this.button(a,'Add general note',()=>this.openEditor('note'));
+    }
+    records.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.title.localeCompare(b.title));
+    if(!records.length){const a=this.card('Nothing here yet',true);this.el('p','Add your first record, or adjust the team and search filters.',a,'muted');}
+    if(this.active===8 && records.length){const a=this.card('Total shown expenses',true);this.el('p',new Intl.NumberFormat(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}).format(records.filter(r=>r.status!=='archived').reduce((total,r)=>total+r.amount,0)),a,'metric');this.el('p','Amounts use your clinic’s currency. This is an expense log, not a bank connection or accounting system.',a,'muted');}
+    records.forEach(r=>this.renderRecord(r));
+  }
+  renderRecord(record){
+    const a=this.card(record.title);
+    const tags=this.el('div','',a,'record-status');
+    this.el('span',record.team,tags,'tag');this.el('span',record.status,tags,'tag');
+    if(record.repeat!=='none')this.el('span',`Repeats ${record.repeat}`,tags,'tag');
+    if(record.due){this.el('p',`${record.kind==='meeting'?'Meeting':'Due'}: ${record.due.replace('T',' · ')}`,a,'record-meta');if(record.due.slice(0,10)<dateString(new Date())&&record.status==='active')this.el('span','Overdue',tags,'tag overdue');}
+    if(record.personId){const person=this.records.find(r=>r.id===record.personId&&r.kind==='staff');if(person)this.button(a,`Staff: ${person.title}`,()=>this.go(4,person.id));}
+    if(record.kind==='finance')this.el('p',record.amount.toFixed(2),a,'metric');
+    if(record.body){const details=this.el('details','',a);this.el('summary',record.kind==='protocol'?'Read protocol':'Read details / notes',details);this.el('p',record.body,details,'body-copy');}
+    if(record.steps.length){
+      const p=this.el('progress','',a);p.max=record.steps.length;p.value=record.steps.filter(s=>s.done).length;p.setAttribute('aria-label',`${p.value} of ${p.max} checklist steps complete`);
+      record.steps.forEach((step,index)=>{
+        const label=this.el('label','',a,'row');const input=this.el('input','',label);input.type='checkbox';input.checked=step.done;input.disabled=record.status==='archived';this.el('span',step.text,label);
+        input.onchange=()=>this.update({...record,steps:record.steps.map((s,n)=>n===index?{...s,done:input.checked}:s)},input);
+      });
+    }
+    const actions=this.el('div','',a,'actions');
+    if(record.kind==='staff')this.button(actions,'Open profile',()=>this.go(4,record.id),true);
+    this.button(actions,'Edit',()=>this.openEditor(record.kind,record));
+    if(record.kind==='task' && record.status==='active'){
+      const b=this.button(actions,record.repeat==='none'?'Complete task':'Complete occurrence',()=>this.update(completeTask(record),b));
+    }
+    const archive=this.button(actions,record.status==='archived'?'Restore':'Archive',()=>this.update({...record,status:record.status==='archived'?'active':'archived'},archive));
+    if(record.kind==='meeting' && this.calendar.calendar && record.status!=='archived'){
+      const b=this.button(actions,'Send / update in work calendar',()=>this.run(b,async()=>{await this.calendar.exportMeeting(record);this.message('Meeting saved to the selected work calendar as a 1-hour event.');}));
+      this.el('p','Explicit send only; archiving here does not cancel the Google event.',a,'record-meta');
+    }
+    return a;
+  }
+  renderPerson(){
+    const person=this.records.find(r=>r.id===this.personId&&r.kind==='staff');
+    if(!person){this.personId='';this.render();return;}
+    const intro=this.card('Individual staff profile',true);this.button(intro,'Back to staff directory',()=>this.go(4));
+    this.el('p','Staff details and all linked HR, training, meeting and task records.',intro,'muted');
+    this.renderRecord(person);
+    const actions=this.card('Add a record for this person',true);
+    ['hr','training','task','meeting','note'].forEach(kind=>this.button(actions,`Add ${LABELS[kind].toLowerCase()}`,()=>this.openEditor(kind,{...blank(kind),personId:person.id,team:person.team})));
+    const linked=this.records.filter(r=>r.personId===person.id&&(this.$('#archived').checked||r.status!=='archived'));
+    if(!linked.length)this.el('p','No linked records yet. Use the buttons above to add them.',actions,'muted');
+    linked.forEach(r=>this.renderRecord(r));
+  }
+  field(name,label,type,value,choices){
+    const l=this.el('label',label,this.$('#fields'));
+    const e=this.el(type==='textarea'?'textarea':choices?'select':'input','',l);e.name=name;e.id=`field-${name}`;
+    if(choices){choices.forEach(([value,text])=>{const o=this.el('option',text,e);o.value=value;});}else if(type!=='textarea')e.type=type;
+    e.value=value??'';return e;
+  }
+  openEditor(kind,record=null){
+    this.editing=structuredClone(record||blank(kind));this.$('#fields').replaceChildren();this.$('#form-error').textContent='';
+    this.$('#editor-heading').textContent=`${record?.id?'Edit':'Add'} ${LABELS[kind].toLowerCase()}`;
+    const title=this.field('title',kind==='staff'?'Full name':'Title','text',this.editing.title);title.required=true;title.maxLength=160;
+    this.field('team','Team','select',this.editing.team,TEAMS.map(t=>[t,t]));
+    this.field('status','Status','select',this.editing.status,['active','later','done','archived'].map(s=>[s,s]));
+    if(kind!=='staff'){
+      const people=this.records.filter(r=>r.kind==='staff'&&(r.status!=='archived'||r.id===this.editing.personId));
+      const choices=[['','Not linked to a person'],...people.map(p=>[p.id,p.title])];
+      if(this.editing.personId&&!people.some(p=>p.id===this.editing.personId))choices.push([this.editing.personId,'Unavailable staff record']);
+      this.field('personId','Staff member (optional)','select',this.editing.personId,choices);
+    }
+    if(!['staff','note'].includes(kind))this.field('due',kind==='meeting'?'Date & time (your device timezone; calendar export lasts 1 hour)':'Due / review date',''+(kind==='meeting'?'datetime-local':'date'),this.editing.due);
+    if(kind==='task')this.field('repeat','Repeat','select',this.editing.repeat,['none','daily','weekly','monthly'].map(s=>[s,s]));
+    if(kind==='finance'){const amount=this.field('amount','Expense amount (clinic currency)','number',this.editing.amount);amount.min=0;amount.max=1e9;amount.step='0.01';amount.required=true;}
+    const body=this.field('body',kind==='staff'?'Role, contact details & manager notes':kind==='protocol'?'Protocol text, owner & document references':'Notes / details','textarea',this.editing.body);body.maxLength=20000;
+    if(['task','project','hr','training','protocol'].includes(kind)){const steps=this.field('steps','Checklist — one step per line','textarea',this.editing.steps.map(s=>s.text).join('\n'));steps.maxLength=30000;}
+    if(!this.dialog.open)this.dialog.showModal();title.focus();
+  }
+  closeEditor(){if(!this.busy){this.dialog.close();this.editing=null;this.$('#fields').replaceChildren();}}
+  async saveEditor(){
+    if(this.busy||!this.editing)return;
+    const epoch=this.session;
+    const form=this.$('#edit-form');if(!form.reportValidity())return;
+    const record={...this.editing};
+    this.$('#fields').querySelectorAll('[name]').forEach(e=>{
+      record[e.name]=e.name==='amount'?Number(e.value):e.name==='steps'?stepsFromText(e.value,record.steps):e.value;
+    });
+    this.busy=true;this.$('#save').disabled=true;this.$('#cancel').disabled=true;this.$('#close-editor').disabled=true;
+    try {validate(record);await this.store.save(record);if(epoch!==this.session)return;this.busy=false;this.closeEditor();this.message('Saved to your private workspace.');}
+    catch(error){if(epoch===this.session)this.$('#form-error').textContent=error.message;}
+    finally{this.busy=false;this.$('#save').disabled=false;this.$('#cancel').disabled=false;this.$('#close-editor').disabled=false;}
+  }
+  async update(record,control){await this.run(control,async()=>{await this.store.save(record);this.message(record.kind==='task'&&record.repeat!=='none'?`Saved. Next occurrence: ${record.due}`:'Saved to your private workspace.');});}
+  async run(control,action){if(control.disabled)return;const epoch=this.session;control.disabled=true;try{await action();}catch(error){if(epoch===this.session){this.message(error.message);this.render();}}finally{control.disabled=false;}}
+  renderCalendar(){
+    const a=this.card('Urban work calendar',true);
+    this.el('p','Connect with the same dedicated account used for Urban. Choose its work calendar below; your other accounts are not connected.',a);
+    this.el('p','Calendar authorization is separate from sign-in. Access stays in memory and expires; reconnect when needed. Disconnect here stops this app session using it, but does not revoke Google permissions.',a,'muted');
+    if(!this.calendar.token){const b=this.button(a,'Connect Google Calendar',()=>this.run(b,async()=>{await this.calendar.connect(await this.store.calendarToken());this.render();}),true);return;}
+    const controls=this.el('div','',a,'calendar-controls');
+    const label=this.el('label','Work calendar ',controls);const select=this.el('select','',label);const first=this.el('option','Choose a calendar…',select);first.value='';
+    this.calendar.calendars.forEach(c=>{const o=this.el('option',c.summary||c.id,select);o.value=c.id;});select.value=this.calendar.calendar||'';
+    select.onchange=async()=>{if(!select.value)return;await this.run(select,async()=>{await this.calendar.select(select.value);this.render();});};
+    if(!this.calendar.calendars.length)this.el('p','No owned calendars found. Create a work calendar in this Google account and reconnect.',a);
+    this.button(controls,'Disconnect this session',()=>{this.calendar.disconnect();this.render();});
+    if(this.calendar.calendar){
+      const refresh=this.button(controls,'Refresh events',()=>this.run(refresh,async()=>{await this.calendar.refresh();this.render();}));
+      this.el('p','Up to 50 upcoming events. Use “Send / update in work calendar” on a meeting to copy it here; changes in Google are shown here but do not rewrite your meeting notes.',a,'muted');
+      if(!this.calendar.events.length)this.el('p','No upcoming events in this calendar.',a);
+      this.calendar.events.forEach(event=>{const c=this.card(event.summary||'Untitled event');this.el('p',event.start?.dateTime?new Date(event.start.dateTime).toLocaleString():event.start?.date||'',c);if(event.description)this.el('p',event.description,c,'body-copy');});
+    }
+  }
+}

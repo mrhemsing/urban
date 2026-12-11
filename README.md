@@ -1,20 +1,19 @@
-# Urban
+# Urban manager workspace
 
-A dependency-free sample clinic-manager workspace. GitHub Pages serves the repository root on `main`.
+## Links
+- [Sample demo](https://mrhemsing.github.io/urban/demo.html?v=2): fictional records, no saving.
+- [Private app entry](https://mrhemsing.github.io/urban/app/): intentionally locked until backend setup is completed.
 
-## Preview
-Open `demo.html` with `demo.css` and `demo.js`, or visit https://mrhemsing.github.io/urban/demo.html.
+## Implemented code
+White/pink/grey responsive layout. Nine sections with editable records: tasks, calendar, meetings and notes, projects, individual staff profiles, HR, training, protocols and financial expenses. Staff-linked records, searchable/team-filtered lists, reversible archiving, checklists, daily/weekly/monthly task recurrence, Google sign-in, Firestore live data subscriptions, transactional conflict protection, and optional same-account Calendar authorization.
 
-White, pink and grey responsive layout with nine sections: Today & Tasks, Calendar, Meetings & Notes, Projects & Goals, Staff Directory, HR, Training & Checklists, Protocols & Library, and Financials. Fictional individual staff profiles link to training checklists and HR views. Protocol examples support team filtering, search and expandable reading. Notes and checkboxes remain in memory across sections and reset on reload.
+The original public demo is kept separate. The private app starts empty, not with demo staff or financial records.
 
-## Boundaries
-All people, HR records, agendas and financial figures are fictional. This is a public design preview, not a private or production app. No credentials or account addresses are embedded. No authentication, persistent storage, real recurring schedules, uploads, Google connection or cross-device sync is implemented. The root `index.html` remains the original landing page.
+## Activation blocker
+No production Firebase project or Google configuration is connected. `private-app/public/config.json` defaults to `setupComplete: false`. The published private entry remains locked. Real-account login, real-device synchronization and live Calendar integration are **not verified**. Follow [SETUP.md](docs/SETUP.md) to activate with the project owner, provision the approved user UID and perform the live acceptance checks.
 
-## Product scope
-Single-manager use across phone, laptop and tablet. Teams: CSR, Technicians, Vets, Veterinary Assistants (VA). Required: meetings and notes; daily/weekly/monthly tasks; projects and later goals; individual staff records and HR; team and individual retraining; clinic protocols and document library; financial tracking. Dedicated Urban Google account for future sign-in and calendar, leaving personal/shared accounts disconnected.
+## Development
+`npm ci`, `npm test`, `npm run test:rules` (Java + Firestore emulator), `npm run build`. Vite builds the `private-app/` sources into the checked-in `app/` folder for the current root-based GitHub Pages deployment. Use `npm run dev` for local UI development; no authentication bypass is included.
 
-## Verification
-JavaScript syntax check and DOM interaction checks cover all navigation sections, linked individual training progress, safe note retention, HR team filtering, protocol search and empty states, and project progress. Live browser and responsive checks are recorded in the agent's daily work log.
-
-## Next
-Editable records, real recurrence, authenticated backend with server-enforced single-user access, private cross-device storage, Google OAuth/calendar integration and appropriate production verification.
+## Scope notes
+Records save in Firestore only after activation. Google Calendar lists upcoming events and explicitly exports/updates one-hour meetings; it is not automatic bidirectional sync. Recurrence advances on completion, not through a background scheduler. File upload, HR payroll, full accounting, push reminders and backup automation are not implemented. See setup documentation for data/access behavior and remaining production checks.

@@ -1,0 +1,26 @@
+import './style.css';
+import {createStore} from './store.js';
+import {WorkCalendar} from './calendar.js';
+import {WorkspaceUI} from './ui.js';
+const $=s=>document.querySelector(s);
+async function main(){
+  try{
+    const response=await fetch('./config.json',{cache:'no-store'});
+    if(!response.ok)throw new Error('The app configuration could not be loaded.');
+    const config=await response.json();
+    if(!config.setupComplete||!config.firebase){$('#gate-text').textContent='Private app setup is not finished yet. Google sign-in and saved records will be available after the owner configures the secure backend. The sample demo remains available below.';return;}
+    if(!['apiKey','authDomain','projectId','appId'].every(k=>typeof config.firebase[k]==='string'&&config.firebase[k].trim()))throw new Error('The Firebase web configuration is incomplete.');
+    const store=await createStore(config);
+    const ui=new WorkspaceUI(document,store,new WorkCalendar());
+    $('#login').onclick=async()=>{try{$('#login').disabled=true;await store.login();}catch(error){ui.message(error.code==='auth/popup-closed-by-user'?'Sign-in cancelled.':error.code==='auth/popup-blocked'?'Allow the Google sign-in popup, then try again.':'Google sign-in could not finish. Check the account and app setup, then try again.');}finally{$('#login').disabled=false;}};
+    $('#logout').onclick=async()=>{ui.clear();$('#app').hidden=true;try{await store.logout();}catch{ui.message('Sign-out did not finish. Close this tab and sign out of Google on shared devices.');}};
+    store.observe(state=>{
+      const allowed=state.state==='signed-in';
+      if(!allowed)ui.clear();
+      $('#app').hidden=!allowed;$('#gate').hidden=allowed;$('#logout').hidden=state.state==='signed-out';$('#login').hidden=state.state==='checking'||allowed;
+      $('#identity').textContent=allowed?`Signed in as ${state.email}`:'';
+      $('#gate-text').textContent=state.state==='checking'?'Checking access…':state.state==='denied'?'This account is not approved, or the private database setup is incomplete. Ask the app owner to verify access.':'Sign in using your dedicated Urban Google account. Your personal and shared accounts are not connected.';
+    },records=>ui.setRecords(records),()=>ui.message('Private data access failed. No records have been exposed. Check the approved account and backend setup.'));
+  }catch(error){$('#gate-text').textContent=error.message;$('#login').hidden=true;}
+}
+main();
