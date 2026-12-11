@@ -1,4 +1,24 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Urban | Manager planner demo</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#20372d;font:16px system-ui,sans-serif}header{background:#20372d;color:white;padding:24px 5%;display:flex;justify-content:space-between;align-items:center}header strong{letter-spacing:.18em}small,.muted{color:#64736b}.notice{background:#e6edce;padding:12px 5%;font-size:14px}main{max-width:1180px;margin:auto;padding:32px 24px}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.04em;margin:8px 0}nav{display:flex;gap:8px;overflow:auto;padding:24px 0}button,select{font:inherit;padding:12px 16px;border:1px solid #cbd5c9;border-radius:12px;background:white;color:#20372d;cursor:pointer}button[aria-pressed=true]{background:#20372d;color:white}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #a67626;outline-offset:3px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}article{background:white;border:1px solid #dde3d9;padding:24px;border-radius:18px}h2{margin:0 0 16px;font-size:21px}h3{font-size:17px}.row{display:flex;gap:12px;align-items:center;padding:15px 0;border-bottom:1px solid #eef0eb}.row:last-child{border:0}.row span{flex:1}input{width:22px;height:22px;accent-color:#37634b}.row:has(input:checked) span{text-decoration:line-through;color:#64736b}.tag{font-size:12px;background:#f0f3e8;padding:5px 8px;border-radius:7px}progress{width:100%;height:12px;accent-color:#56845f}.section-head{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:20px}footer{padding:28px 0;font-size:13px;color:#64736b}@media(max-width:650px){.grid{grid-template-columns:1fr}main{padding:24px 16px}article{padding:20px}.section-head{align-items:flex-start;flex-direction:column}nav button{white-space:nowrap}}
-</style></head><body><header><strong>URBAN /</strong><span>Manager workspace</span></header><div class="notice">Interactive demo · Sample information only · Changes reset on reload · Google is not connected</div><main><small>YOUR CLINIC, ONE CLEAR PLAN</small><h1>A little structure. More clarity.</h1><p class="muted">Meetings, routines and the next steps that move your clinic forward.</p><nav aria-label="Planner sections"></nav><div class="section-head"><h2 id="heading">Today & this week</h2><label>Team <select id="team"><option>All teams</option><option>CSR</option><option>Technicians</option><option>Vets</option><option>VA</option></select></label></div><section class="grid" id="content" aria-labelledby="heading"></section><footer>This preview is not a private workspace. Sign-in, secure storage, recurring schedules and calendar sync are not enabled.</footer></main><script src="demo.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Urban | Manager workspace demo</title>
+  <link rel="stylesheet" href="demo.css?v=2">
+</head>
+<body>
+  <header><a class="brand" href="demo.html">URBAN<span> /</span></a><span>YOUR MANAGER WORKSPACE</span><span class="badge">Design preview</span></header>
+  <div class="notice">Sample data only · Not a private workspace · Changes reset on refresh · Google is not connected</div>
+  <div class="shell">
+    <aside><p class="nav-label">YOUR WORKSPACE</p><nav aria-label="Workspace sections"></nav><p class="sidebar-note">One place for your people,<br>plans and clinic routines.</p></aside>
+    <main>
+      <div class="intro"><small>URBAN ANIMAL HOSPITAL</small><h1>Your clinic. A clearer day.</h1><p class="muted">Keep the everyday moving, and make room for what comes next.</p></div>
+      <div class="section-head"><div><h2 id="heading">Today & tasks</h2><p id="description" class="muted"></p></div><label id="team-label">Team <select id="team"><option>All teams</option><option>CSR</option><option>Technicians</option><option>Vets</option><option>VA</option></select></label></div>
+      <section id="content" class="grid" aria-labelledby="heading"></section>
+      <footer>Preview only. Sign-in, secure saving, cross-device sync and Google Calendar integration still need to be built. Use fictional information here.</footer>
+    </main>
+  </div>
+  <script src="demo.js?v=2"></script>
+</body>
+</html>
