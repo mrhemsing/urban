@@ -114,7 +114,15 @@ export class WorkspaceUI {
       }
     }
     if(record.steps.length){
-      const p=this.el('progress','',a);p.max=record.steps.length;p.value=record.steps.filter(s=>s.done).length;p.setAttribute('aria-label',`${p.value} of ${p.max} checklist steps complete`);
+      a.classList.add('checklist-card');
+      if(record.steps.length>1){
+        const total=record.steps.length;
+        const done=record.steps.filter(s=>s.done).length;
+        const label=done+' of '+total+' completed';
+        this.el('div',label,a,'progress-count');
+        const bar=this.el('progress','',a);
+        bar.max=total;bar.value=done;bar.setAttribute('aria-label',label);
+      }
       record.steps.forEach((step,index)=>{
         if(linked && step.done)return;
         const label=this.el('label','',a,'row');const input=this.el('input','',label);input.type='checkbox';input.checked=step.done;input.disabled=record.status==='archived';this.el('span',step.text,label);

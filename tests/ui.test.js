@@ -63,3 +63,18 @@ test('Library PDFs link to staff training without new checklist fields',async()=
  ui.go(6);assert.match(d.querySelector('#content').textContent,/Library: Opening/);
  ui.go(7);assert.match(d.querySelector('#content').textContent,/Opening/);
 });
+
+test('single steps have no bar; longer projects count all steps in both views',()=>{
+ const {ui,d}=setup();
+ const item={...blank('project'),id:'one',title:'Briefing',steps:[{text:'List',done:false}]};
+ for(const page of [0,3]){
+  ui.go(page);ui.setRecords([item]);
+  const card=d.querySelector('#content');
+  assert.equal(card.querySelector('progress'),null);assert.ok(card.querySelector('input[type=checkbox]'));
+  for(const done of [false,true]){
+   ui.setRecords([{...item,steps:[...item.steps,{text:'Review',done}]}]);
+   assert.equal(card.querySelector('.progress-count').textContent,Number(done)+' of 2 completed');
+   assert.equal(card.querySelector('progress').value,Number(done));
+  }
+ }
+});
