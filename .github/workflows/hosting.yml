@@ -54,5 +54,11 @@ jobs:
           head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
           if [ "$head" != "$GITHUB_SHA" ]; then echo "Superseded by $head"; exit 0; fi
           ./node_modules/.bin/firebase deploy --only hosting --project urban-a7623 --non-interactive
-          curl -fsS --retry 4 "https://urban-a7623.web.app/?release=$GITHUB_SHA" | cmp app/index.html -
+          for attempt in {1..8}; do
+            if curl -fsS --max-time 15 "https://urban-a7623.web.app/?release=$GITHUB_SHA&attempt=$attempt" -o "$RUNNER_TEMP/live.html" && cmp -s app/index.html "$RUNNER_TEMP/live.html"; then
+              echo "Verified live HTML against this build"; exit 0
+            fi
+            sleep 5
+          done
+          echo "Firebase Hosting did not serve the expected build"; exit 1
 
