@@ -171,13 +171,21 @@ export class WorkspaceUI {
     const a=this.card('Urban work calendar',true);
     this.el('p','Connect with the same dedicated account used for Urban. Choose its work calendar below; your other accounts are not connected.',a);
     this.el('p','Your connection survives refreshes in this tab while Google access is valid (about an hour). Closing the tab, signing out or expiry can require reconnecting. Disconnect clears this tab access, not Google permissions.',a,'muted');
-    if(!this.calendar.token){const b=this.button(a,'Connect Google Calendar',()=>this.run(b,async()=>{await this.calendar.connect(await this.store.calendarToken());this.render();}),true);return;}
+    if(!this.calendar.token){const b=this.button(a,'Connect Google Calendar',()=>this.run(b,async()=>{if(this.calendar.link){
+        if(!this.calendar.clientId)await this.calendar.restore(this.calendar.owner);
+        if(!this.calendar.token&&this.calendar.clientId)await this.calendar.authorize(this.calendar.clientId,this.calendar.owner);
+      }else await this.calendar.connect(await this.store.calendarToken());this.render();}),true);return;}
     const controls=this.el('div','',a,'calendar-controls');
     const label=this.el('label','Work calendar ',controls);const select=this.el('select','',label);const first=this.el('option','Choose a calendar…',select);first.value='';
     this.calendar.calendars.forEach(c=>{const o=this.el('option',c.summary||c.id,select);o.value=c.id;});select.value=this.calendar.calendar||'';
     select.onchange=async()=>{if(!select.value)return;await this.run(select,async()=>{await this.calendar.select(select.value);this.render();});};
     if(!this.calendar.calendars.length)this.el('p','No owned calendars found. Create a work calendar in this Google account and reconnect.',a);
-    this.button(controls,'Disconnect this session',()=>{this.calendar.disconnect();this.render();});
+    if(this.calendar.link){
+      const unlink=this.button(controls,'Disconnect calendar',()=>this.run(unlink,async()=>{
+        await this.calendar.link({action:'unlink'});
+        this.calendar.disconnect();this.render();
+      }));
+    }else this.button(controls,'Disconnect this session',()=>{this.calendar.disconnect();this.render();});
     if(this.calendar.calendar){
       const refresh=this.button(controls,'Refresh events',()=>this.run(refresh,async()=>{await this.calendar.refresh();this.render();}));
       this.el('p','Events for the displayed date range. Use “Send / update in work calendar” on a meeting to copy it here; changes in Google are shown here but do not rewrite your meeting notes.',a,'muted');

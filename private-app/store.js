@@ -6,12 +6,19 @@ import {writeRecord} from './data.js';
 export async function createStore(config) {
   const app=initializeApp(config.firebase);
   const auth=getAuth(app);
+  let link;
+  if(config.durableCalendar&&location.origin==='https://urban-a7623.web.app'){
+    const {getFunctions,httpsCallable}=await import('firebase/functions');
+    const call=httpsCallable(getFunctions(app),'urbanCalendar');
+    link=async data=>(await call(data)).data;
+  }
   await setPersistence(auth,browserSessionPersistence);
   const db=getFirestore(app);
   let current=null;
   let unsubscribe=()=>{};
   let generation=0;
   return {
+    link,
     observe(onState,onData,onError) {
       return onAuthStateChanged(auth,async user=>{
         const run=++generation;

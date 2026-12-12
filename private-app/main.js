@@ -11,7 +11,15 @@ async function main(){
     if(!config.setupComplete||!config.firebase){$('#gate-text').textContent='Private app setup is not finished yet. Google sign-in and saved records will be available after the owner configures the secure backend. The sample demo remains available below.';return;}
     if(!['apiKey','authDomain','projectId','appId'].every(k=>typeof config.firebase[k]==='string'&&config.firebase[k].trim()))throw new Error('The Firebase web configuration is incomplete.');
     const store=await createStore(config);
-    const ui=new WorkspaceUI(document,store,new WorkCalendar(window.sessionStorage));
+    const calendar=new WorkCalendar(window.sessionStorage);
+    const ui=new WorkspaceUI(document,store,calendar);
+    if(store.link){
+      calendar.link=store.link;
+      const {callback,authorize}=await import('./link.js');
+      calendar.pending=callback();
+      calendar.authorize=authorize;
+      if(calendar.pending)ui.active=1;
+    }
     $('#login').onclick=async()=>{try{$('#login').disabled=true;await store.login();}catch(error){ui.message(error.code==='auth/popup-closed-by-user'?'Sign-in cancelled.':error.code==='auth/popup-blocked'?'Allow the Google sign-in popup, then try again.':'Google sign-in could not finish. Check the account and app setup, then try again.');}finally{$('#login').disabled=false;}};
     $('#logout').onclick=async()=>{ui.clear();$('#app').hidden=true;try{await store.logout();}catch{ui.message('Sign-out did not finish. Close this tab and sign out of Google on shared devices.');}};
     store.observe(state=>{

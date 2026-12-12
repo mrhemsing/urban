@@ -1,0 +1,57 @@
+name: Urban Firebase Hosting
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: urban-live-hosting
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - run: npm test
+      - run: npm run build
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.repository_id == '1492942903'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: urban-a7623
+          workload_identity_provider: projects/604540520174/locations/global/workloadIdentityPools/urban-hosting/providers/github
+          service_account: urban-hosting-ci@urban-a7623.iam.gserviceaccount.com
+      - name: Deploy only the current main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [ "$head" != "$GITHUB_SHA" ]; then echo "Superseded by $head"; exit 0; fi
+          ./node_modules/.bin/firebase deploy --only hosting --project urban-a7623 --non-interactive
+          curl -fsS --retry 4 "https://urban-a7623.web.app/?release=$GITHUB_SHA" | cmp app/index.html -
+

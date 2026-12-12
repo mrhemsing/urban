@@ -2,12 +2,33 @@ import {meetingEvent} from './domain.js';
 export class WorkCalendar {
   constructor(storage=null){this.storage=storage;this.generation=0;this.reset();}
   reset(){this.generation++;this.token=null;this.uid=null;this.calendar=null;this.calendars=[];this.events=[];}
-  remember(){try{this.storage?.setItem("urban-calendar",JSON.stringify({token:this.token,uid:this.uid,calendar:this.calendar,expires:this.expires}));}catch{}}
-  async restore(uid){let saved;try{saved=JSON.parse(this.storage?.getItem("urban-calendar")||"null");}catch{} if(!saved)return false;if(saved.uid!==uid||saved.expires<=Date.now()){this.disconnect();return false;} await this.connect(saved);if(saved.calendar)await this.select(saved.calendar);return true;}
+  remember(){if(this.link)return;try{this.storage?.setItem("urban-calendar",JSON.stringify({token:this.token,uid:this.uid,calendar:this.calendar,expires:this.expires}));}catch{}}
+  async restore(uid){
+    if(this.link){
+      this.disconnect();
+      const generation=this.generation;
+      this.owner=uid;
+      const pending=this.pending;
+      this.pending=null;
+      const exchange=pending?.uid===uid;
+      const result=await this.link(exchange?{action:'exchange',code:pending.code,verifier:pending.verifier}:{action:'restore'});
+      if(generation!==this.generation)return false;
+      if(!result.token){this.clientId=result.clientId;return false;}
+      await this.connect({...result,uid});
+      if(this.calendars.some(c=>c.id===result.calendar))await this.select(result.calendar,false);
+      return true;
+    }
+    let saved;try{saved=JSON.parse(this.storage?.getItem("urban-calendar")||"null");}catch{} if(!saved)return false;if(saved.uid!==uid||saved.expires<=Date.now()){this.disconnect();return false;} await this.connect(saved);if(saved.calendar)await this.select(saved.calendar);return true;}
   disconnect(){this.reset();try{this.storage?.removeItem("urban-calendar");}catch{}}
   async request(path,options={}) {
     if(!this.token) throw new Error('Connect your Urban Google Calendar first.');
     const generation=this.generation;
+    if(this.link&&this.expires<Date.now()+60000){
+      const renewed=await this.link({action:'restore'});
+      if(generation!==this.generation)throw new Error('Calendar disconnected.');
+      if(!renewed.token){this.disconnect();this.clientId=renewed.clientId;throw new Error('Reconnect your calendar.');}
+      this.token=renewed.token;this.expires=renewed.expires;
+    }
     const response=await fetch(`https://www.googleapis.com/calendar/v3/${path}`,{...options,headers:{Authorization:`Bearer ${this.token}`,'Content-Type':'application/json'}});
     if(generation!==this.generation) throw new Error('Calendar was disconnected.');
     if(response.status===401){this.disconnect();throw new Error('Calendar access expired. Connect again.');}
@@ -27,8 +48,13 @@ export class WorkCalendar {
       this.remember();return this.calendars;
     } catch(error){this.disconnect();throw error;}
   }
-  async select(id){
+  async select(id,persist=true){
     if(!this.calendars.some(c=>c.id===id)) throw new Error('Choose one of your own calendars.');
+    if(this.link&&persist){
+      const generation=this.generation;
+      await this.link({action:'select',id});
+      if(this.generation!==generation)throw new Error('Calendar disconnected.');
+    }
     this.calendar=id;this.events=[];this.remember();return this.refresh();
   }
   async refresh(){

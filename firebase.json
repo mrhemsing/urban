@@ -1,4 +1,5 @@
 {
+  "functions": {"source":"functions","runtime":"nodejs22","ignore":["node_modules",".git","*.log",".env*","client_secret*.json"]},
   "hosting": {
     "site": "urban-a7623",
     "public": "app",

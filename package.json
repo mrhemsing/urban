@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite private-app --host 127.0.0.1",
     "build": "vite build private-app --base=./ --outDir ../app --emptyOutDir",
-    "test": "node --test tests/domain.test.js tests/ui.test.js tests/calendar.test.js",
+    "test": "node --test tests/domain.test.js tests/ui.test.js tests/calendar.test.js tests/renewal.test.js",
     "test:rules": "firebase emulators:exec --only firestore --project demo-urban-manager \"node --test tests/rules.test.js\""
   },
   "dependencies": {
