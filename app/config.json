@@ -1,4 +1,9 @@
 {
-  "firebase": null,
-  "setupComplete": false
+  "firebase": {
+    "apiKey": "AIzaSyAILU2hxaRqoDu5XYrFtequS24-tGgs5es",
+    "authDomain": "urban-a7623.firebaseapp.com",
+    "projectId": "urban-a7623",
+    "appId": "1:604540520174:web:db60dbf68b8e2510dc15ff"
+  },
+  "setupComplete": true
 }
