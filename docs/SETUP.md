@@ -2,8 +2,8 @@
 
 ## Current delivery
 - `/demo.html?v=2`: public sample-only preview, unchanged.
-- `/app/`: built private-app entry point. It is intentionally locked while `config.json` has `setupComplete: false`.
-- No Firebase project, OAuth application, production database or account grant has been created. Do not describe this as live private storage yet.
+- `/app/`: built private-app entry point. Firebase web configuration is now supplied; the sign-in UI is enabled.
+- Project `urban-a7623` and its Web app are registered. Provider/domain configuration, production database rules and the owner grant remain unverified. Do not describe this as verified live private storage yet.
 
 ## One-time setup by the project owner
 
