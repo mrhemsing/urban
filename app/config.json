@@ -5,6 +5,6 @@
     "projectId": "urban-a7623",
     "appId": "1:604540520174:web:db60dbf68b8e2510dc15ff"
   },
-  "durableCalendar": false,
+  "durableCalendar": true,
   "setupComplete": true
 }
