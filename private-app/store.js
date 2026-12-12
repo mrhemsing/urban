@@ -24,7 +24,7 @@ export async function createStore(config) {
           if(!access.exists()||access.data().uid!==user.uid) throw new Error('This account has not been approved for Urban.');
           if(run!==generation) return;
           current=user;
-          onState({state:'signed-in',email:user.email});
+          onState({state:'signed-in',email:user.email,uid:user.uid});
           unsubscribe=onSnapshot(collection(db,'users',user.uid,'records'), snapshot=>{
             if(run!==generation) return;
             try {
@@ -54,7 +54,7 @@ export async function createStore(config) {
       const provider=new GoogleAuthProvider();
       provider.addScope('https://www.googleapis.com/auth/calendar.calendarlist.readonly');
       provider.addScope('https://www.googleapis.com/auth/calendar.events');
-      provider.setCustomParameters({login_hint:current.email,prompt:'consent'});
+      provider.setCustomParameters({login_hint:current.email});
       const result=await reauthenticateWithPopup(user,provider);
       if(run!==generation || current?.uid!==user.uid) throw new Error('Your sign-in changed. Connect the calendar again.');
       const credential=GoogleAuthProvider.credentialFromResult(result);

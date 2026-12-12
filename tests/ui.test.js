@@ -32,3 +32,11 @@ test('linked checklist changes save to original record and archive is reversible
  const {ui,d,saved}=setup();const r={...blank('training'),id:'t',title:'Training',personId:'s',steps:[{text:'Handoff',done:false}],version:1};ui.setRecords([{...blank('staff'),id:'s',title:'Person'},r]);ui.go(4,'s');const input=d.querySelector('#content input[type=checkbox]');input.click();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(saved[0].steps[0].done,true);assert.equal(saved[0].id,'t');
  const archived={...saved[0],status:'archived'};await ui.update(archived,d.createElement('button'));assert.equal(saved[1].status,'archived');await ui.update({...saved[1],status:'active'},d.createElement('button'));assert.equal(saved[2].status,'active');
 });
+
+test('month/week grids include all-day spans with exclusive end and safe event titles',async()=>{
+ const {ui,d}=setup();ui.calendarDate=new Date(2026,11,15);
+ Object.assign(ui.calendar,{token:'test-only',calendar:'work',calendars:[{id:'work'}],events:[{summary:'<img src=x>',start:{date:'2026-12-15'},end:{date:'2026-12-17'}}],async refresh(){}});
+ ui.go(1);assert.equal(d.querySelectorAll('.calendar-day').length,42);assert.equal(d.querySelectorAll('.calendar-event').length,2);assert.equal(d.querySelectorAll('.calendar-event img').length,0);
+ [...d.querySelectorAll('button')].find(b=>b.textContent==='Week').click();await new Promise(r=>setTimeout(r,0));assert.equal(d.querySelectorAll('.calendar-day').length,7);
+ [...d.querySelectorAll('button')].find(b=>b.textContent==='Next').click();await new Promise(r=>setTimeout(r,0));assert.equal(d.querySelectorAll('.calendar-event').length,0);
+});

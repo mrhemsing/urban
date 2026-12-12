@@ -24,11 +24,11 @@ In the same Google Cloud project, enable **Google Calendar API**. Configure the 
 The app requests `calendar.calendarlist.readonly` and `calendar.events` only when the owner clicks **Connect Google Calendar**, via reauthentication with the same Google account. The owner explicitly selects an owned work calendar. Google may require additional consent configuration or verification before broader production use. Testing-mode authorization and access tokens can expire; reconnect is supported.
 
 Calendar behavior in this first version:
-- Shows up to 50 upcoming events from the selected calendar.
+- Shows month/week grids with previous/next/today navigation. Fetches all pages for the visible date range, including all-day and multi-day events.
 - A meeting's **Send / update in work calendar** creates or updates a one-hour event in that calendar. A deterministic event ID avoids duplicates on repeat sends.
 - Meeting times use the device's local timezone, then are sent to Google as explicit timestamps.
 - Google events do not overwrite app meeting notes. Archiving an app meeting does **not** cancel its Google event; manage cancellation in Google Calendar.
-- Access tokens remain in memory, not Firestore or browser storage. Disconnect ends this session's access; revoke persistent consent through the Google account's third-party access settings if desired.
+- Short-lived access tokens and the selected calendar are retained in sessionStorage for up to 50 minutes, scoped to the approved UID. Reload restores them only after the owner access check. Closing the tab, signing out, disconnecting, or expiry clears/requires renewing access. Tokens are not stored in Firestore or localStorage. Disconnect ends this tab's access; revoke persistent consent through the Google account's third-party access settings if desired.
 - No background calendar sync, push reminders or Gmail/Drive access is implemented.
 
 ## Security and data behavior
@@ -50,3 +50,6 @@ Documents are text references for now, not file uploads. Financials are an expen
 - `npm audit --omit=dev`: audit deployed dependencies.
 
 Before production use, finish the live acceptance checklist above and configure an appropriate backup/export and retention process for the selected Firebase project. These require the actual project and data-retention decisions; none are claimed configured in this delivery.
+
+## Remaining: durable Calendar connection
+The static GitHub Pages app cannot securely hold a Google OAuth client secret or long-lived refresh token. Seamless reconnection after access expiry requires a deployed authenticated backend with OAuth authorization-code exchange, encrypted refresh-token storage, owner checks, and refresh/revoke endpoints. No backend credentials or deployment access are configured in this checkout. Do not claim the sessionStorage improvement is a permanent connection.
