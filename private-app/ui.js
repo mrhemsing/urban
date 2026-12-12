@@ -1,13 +1,13 @@
-import {TEAMS, LABELS, blank, validate, dateString, completeTask, stepsFromText, filtered} from './domain.js';
+import {categories,TEAMS, LABELS, blank, validate, dateString, completeTask, stepsFromText, filtered} from './domain.js';
 export const SECTIONS = [
-  ['Today & tasks','task','One-off and repeating tasks. Completing a repeat advances its due date.'],
+  ['Today & Tasks','task','One-off and repeating tasks. Completing a repeat advances its due date.'],
   ['Calendar',null,'Connect only the dedicated Urban account and choose its work calendar.'],
-  ['Meetings & notes','meeting','Meeting agendas, notes and follow-ups.'],
-  ['Projects & goals','project','Current projects, checklist progress and goals for later.'],
-  ['Staff directory','staff','Individual profiles and the records linked to each person.'],
+  ['Meetings & Notes','meeting','Meeting agendas, notes and follow-ups.'],
+  ['Projects & Goals','project','Current projects, checklist progress and goals for later.'],
+  ['Staff Directory','staff','Individual profiles and the records linked to each person.'],
   ['HR','hr','Private onboarding, review and leave notes.'],
-  ['Training & checklists','training','Team and individual training progress.'],
-  ['Protocols & library','protocol','Clinic procedures and document references.'],
+  ['Staff Training','training','Track staff progress, competency and retraining dates.'],
+  ['Protocols & Library','protocol','Find printable checklists, forms and procedures.'],
   ['Financials','finance','Expenses and financial review notes.']
 ];
 export class WorkspaceUI {
@@ -29,17 +29,30 @@ export class WorkspaceUI {
   card(title,wide=false){const a=this.el('article','',this.content,wide?'wide':'');if(title)this.el('h2',title,a);return a;}
   message(text){this.$('#message').textContent=text;}
   setRecords(records){this.records=records;this.render();}
-  clear(forgetCalendar=true){this.session++;this.records=[];this.personId='';this.editing=null;if(forgetCalendar)this.calendar.disconnect();else this.calendar.reset?.();this.dialog.close();this.$('#fields').replaceChildren();this.$('#search').value='';this.$('#identity').textContent='';this.content.replaceChildren();this.message('');}
+  clear(forgetCalendar=true){this.session++;this.d.querySelectorAll('.pdf-viewer').forEach(v=>v.close());this.records=[];this.personId='';this.editing=null;if(forgetCalendar)this.calendar.disconnect();else this.calendar.reset?.();this.dialog.close();this.$('#fields').replaceChildren();this.$('#search').value='';this.$('#identity').textContent='';this.content.replaceChildren();this.message('');}
   go(index,personId=''){this.active=index;this.personId=personId;this.$('#search').value='';this.render();this.$('#heading').focus();}
   render(){
     const [title,kind,description]=SECTIONS[this.active];
     this.content.replaceChildren();this.$('#heading').textContent=title;this.$('#description').textContent=description;
     this.d.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===this.active)));
-    this.$('#add').hidden=!kind;this.$('#add').textContent=`Add ${LABELS[kind]?.toLowerCase()||'record'}`;
+    this.$('#add').hidden=!kind;this.$('#add').title=this.$('#add').ariaLabel=`Add ${LABELS[kind]?.toLowerCase()||'record'}`;
     this.$('#filters').hidden=this.active===1;
     if(this.active===1){this.renderCalendar();return;}
     if(this.personId && this.active===4){this.renderPerson();return;}
     let records=filtered(this.records,{kind,team:this.$('#team').value,query:this.$('#search').value,archived:this.$('#archived').checked});
+    if(kind==='protocol'){
+      const bar=this.card('Document type',true);
+      const select=this.el('select','',bar);select.setAttribute('aria-label','Document type');
+      for(const c of ['All documents',...categories])this.el('option',c,select);
+      select.value=this.category||'All documents';
+      select.onchange=()=>{this.category=select.value;this.render();};
+      if(this.category&&this.category!=='All documents')records=records.filter(r=>(r.category||categories[1])===this.category);
+    }
+    if(this.active===0){
+      const q=this.$('#search').value.trim().toLowerCase();
+      const projects=filtered(this.records,{kind:'project',team:this.$('#team').value});
+      records.push(...projects.filter(r=>r.status==='active' && r.steps.some(s=>!s.done && (r.title.toLowerCase().includes(q)||s.text.toLowerCase().includes(q)))));
+    }
     if(this.active===2){records.push(...filtered(this.records,{kind:'note',team:this.$('#team').value,query:this.$('#search').value,archived:this.$('#archived').checked}));
       const a=this.card('Meeting notes & general notes',true);this.button(a,'Add general note',()=>this.openEditor('note'));
     }
@@ -48,23 +61,68 @@ export class WorkspaceUI {
     if(this.active===8 && records.length){const a=this.card('Total shown expenses',true);this.el('p',new Intl.NumberFormat(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}).format(records.filter(r=>r.status!=='archived').reduce((total,r)=>total+r.amount,0)),a,'metric');this.el('p','Amounts use your clinic’s currency. This is an expense log, not a bank connection or accounting system.',a,'muted');}
     records.forEach(r=>this.renderRecord(r));
   }
+  documentActions(parent,item,file){
+    const open=this.button(parent,'Open PDF / Print',()=>this.run(open,async()=>{
+      const epoch=this.session;
+      const blob=await this.store.pdf(item.id,file);
+      if(epoch!==this.session)return;
+      const url=URL.createObjectURL(blob);
+      const viewer=this.el('dialog','',this.d.body,'pdf-viewer');
+      this.button(viewer,'Close',()=>viewer.close());
+      const download=this.el('a','Download PDF',viewer);download.href=url;download.download=file.name;
+      const tab=this.el('a','Open in new tab',viewer);tab.href=url;tab.target='_blank';tab.rel='noopener';
+      this.el('p','Use the PDF viewer’s Print option. On a phone, open in a new tab or download first.',viewer,'muted');
+      const frame=this.el('iframe','',viewer);frame.title=item.title;frame.src=url;
+      viewer.onclose=()=>{URL.revokeObjectURL(url);viewer.remove();};
+      viewer.showModal();
+    }));
+  }
   renderRecord(record){
-    const a=this.card(record.title);
+    const linked=this.active===0 && record.kind==='project';
+    const a=this.card(linked?'Project: '+record.title:record.title);
     const tags=this.el('div','',a,'record-status');
-    this.el('span',record.team,tags,'tag');this.el('span',record.status,tags,'tag');
+    this.el('span',record.team,tags,'tag');this.el('span',record.status,tags,record.status==='active'?'tag is-active':'tag');
     if(record.repeat!=='none')this.el('span',`Repeats ${record.repeat}`,tags,'tag');
     if(record.due){this.el('p',`${record.kind==='meeting'?'Meeting':'Due'}: ${record.due.replace('T',' · ')}`,a,'record-meta');if(record.due.slice(0,10)<dateString(new Date())&&record.status==='active')this.el('span','Overdue',tags,'tag overdue');}
     if(record.personId){const person=this.records.find(r=>r.id===record.personId&&r.kind==='staff');if(person)this.button(a,`Staff: ${person.title}`,()=>this.go(4,person.id));}
     if(record.kind==='finance')this.el('p',record.amount.toFixed(2),a,'metric');
-    if(record.body){const details=this.el('details','',a);this.el('summary',record.kind==='protocol'?'Read protocol':'Read details / notes',details);this.el('p',record.body,details,'body-copy');}
+    if(!linked && record.body){const details=this.el('details','',a);this.el('summary',record.kind==='protocol'?'Read protocol':'Read details / notes',details);this.el('p',record.body,details,'body-copy');}
+    if(record.kind==='protocol'){
+      this.el('span',record.category||categories[1],tags,'tag');
+      const files=record.files||[];
+      if(files.length){
+        const latest=files.at(-1);
+        this.el('p',latest.name+' · v'+files.length+' · Updated '+new Date(latest.date).toLocaleDateString(),a,'record-meta');
+        this.documentActions(a,record,latest);
+        if(files.length>1){
+          const history=this.el('details','',a);this.el('summary','Previous versions',history);
+          files.slice(0,-1).reverse().forEach((file,i)=>{
+            this.el('p','v'+(files.length-i-1)+' · '+file.name+' · '+new Date(file.date).toLocaleDateString(),history);
+            this.documentActions(history,record,file);
+          });
+        }
+      }
+    }
+    if(record.kind==='training'){
+      if(record.trainedOn)this.el('p','Trained: '+record.trainedOn,a);
+      if(record.assessment)this.el('p','Competency: '+record.assessment,a);
+      if(record.libraryId){
+        const item=this.records.find(r=>r.kind==='protocol'&&r.id===record.libraryId);
+        this.el('p',item?'Library: '+item.title+(item.status==='archived'?' (archived)':''):'Library item unavailable',a);
+        if(item?.files?.length)this.documentActions(a,item,item.files.at(-1));
+        else if(item?.body)this.el('p',item.body,a,'body-copy');
+      }
+    }
     if(record.steps.length){
       const p=this.el('progress','',a);p.max=record.steps.length;p.value=record.steps.filter(s=>s.done).length;p.setAttribute('aria-label',`${p.value} of ${p.max} checklist steps complete`);
       record.steps.forEach((step,index)=>{
+        if(linked && step.done)return;
         const label=this.el('label','',a,'row');const input=this.el('input','',label);input.type='checkbox';input.checked=step.done;input.disabled=record.status==='archived';this.el('span',step.text,label);
         input.onchange=()=>this.update({...record,steps:record.steps.map((s,n)=>n===index?{...s,done:input.checked}:s)},input);
       });
     }
     const actions=this.el('div','',a,'actions');
+    if(linked){this.button(actions,'Edit project',()=>this.openEditor('project',record));return;}
     if(record.kind==='staff')this.button(actions,'Open profile',()=>this.go(4,record.id),true);
     this.button(actions,'Edit',()=>this.openEditor(record.kind,record));
     if(record.kind==='task' && record.status==='active'){
@@ -107,11 +165,25 @@ export class WorkspaceUI {
       if(this.editing.personId&&!people.some(p=>p.id===this.editing.personId))choices.push([this.editing.personId,'Unavailable staff record']);
       this.field('personId','Staff member (optional)','select',this.editing.personId,choices);
     }
-    if(!['staff','note'].includes(kind))this.field('due',kind==='meeting'?'Date & time (your device timezone; calendar export lasts 1 hour)':'Due / review date',''+(kind==='meeting'?'datetime-local':'date'),this.editing.due);
+    if(!['staff','note'].includes(kind))this.field('due',kind==='meeting'?'Date & time (your device timezone; calendar export lasts 1 hour)':kind==='training'?'Next review / retraining date':'Due / review date',''+(kind==='meeting'?'datetime-local':'date'),this.editing.due);
     if(kind==='task')this.field('repeat','Repeat','select',this.editing.repeat,['none','daily','weekly','monthly'].map(s=>[s,s]));
     if(kind==='finance'){const amount=this.field('amount','Expense amount (clinic currency)','number',this.editing.amount);amount.min=0;amount.max=1e9;amount.step='0.01';amount.required=true;}
     const body=this.field('body',kind==='staff'?'Role, contact details & manager notes':kind==='protocol'?'Protocol text, owner & document references':'Notes / details','textarea',this.editing.body);body.maxLength=20000;
-    if(['task','project','hr','training','protocol'].includes(kind)){const steps=this.field('steps','Checklist — one step per line','textarea',this.editing.steps.map(s=>s.text).join('\n'));steps.maxLength=30000;}
+    if(kind==='protocol'){
+      this.field('category','Document type','select',this.editing.category||categories[1],categories.map(c=>[c,c]));
+      const label=this.el('label',this.editing.files?.length?'Upload a new version (PDF, up to 5 MB)':'Attach PDF (up to 5 MB)',this.$('#fields'));
+      const input=this.el('input','',label);input.type='file';input.accept='application/pdf,.pdf';input.id='library-file';
+      input.onchange=()=>{if(!title.value&&input.files[0])title.value=input.files[0].name.replace(/\.pdf$/i,'').slice(0,160);};
+    }
+    if(kind==='training'){
+      const items=this.records.filter(r=>r.kind==='protocol'&&(r.status!=='archived'||r.id===this.editing.libraryId));
+      const options=[['','No document'],...items.map(r=>[r.id,r.title+' · '+r.team])];
+      if(this.editing.libraryId&&!items.some(r=>r.id===this.editing.libraryId))options.push([this.editing.libraryId,'Unavailable document']);
+      this.field('libraryId','Library document','select',this.editing.libraryId,options);
+      this.field('trainedOn','Training date','date',this.editing.trainedOn);
+      this.field('assessment','Competency','select',this.editing.assessment,[['','Not assessed'],...['Needs training','In progress','Needs practice','Competent','Retraining needed'].map(v=>[v,v])]);
+    }
+    if(['task','project','hr'].includes(kind)){const steps=this.field('steps','Checklist — one step per line','textarea',this.editing.steps.map(s=>s.text).join('\n'));steps.maxLength=30000;}
     if(!this.dialog.open)this.dialog.showModal();title.focus();
   }
   closeEditor(){if(!this.busy){this.dialog.close();this.editing=null;this.$('#fields').replaceChildren();}}
@@ -124,7 +196,7 @@ export class WorkspaceUI {
       record[e.name]=e.name==='amount'?Number(e.value):e.name==='steps'?stepsFromText(e.value,record.steps):e.value;
     });
     this.busy=true;this.$('#save').disabled=true;this.$('#cancel').disabled=true;this.$('#close-editor').disabled=true;
-    try {validate(record);await this.store.save(record);if(epoch!==this.session)return;this.busy=false;this.closeEditor();this.message('Saved to your private workspace.');}
+    try {validate(record);await this.store.save(record,this.$('#library-file')?.files?.[0]);if(epoch!==this.session)return;this.busy=false;this.closeEditor();this.message('Saved to your private workspace.');}
     catch(error){if(epoch===this.session)this.$('#form-error').textContent=error.message;}
     finally{this.busy=false;this.$('#save').disabled=false;this.$('#cancel').disabled=false;this.$('#close-editor').disabled=false;}
   }
@@ -170,7 +242,7 @@ export class WorkspaceUI {
     this.calendarRange();
     const a=this.card('Urban work calendar',true);
     this.el('p','Connect with the same dedicated account used for Urban. Choose its work calendar below; your other accounts are not connected.',a);
-    this.el('p','Your connection survives refreshes in this tab while Google access is valid (about an hour). Closing the tab, signing out or expiry can require reconnecting. Disconnect clears this tab access, not Google permissions.',a,'muted');
+    this.el('p',this.calendar.link?'Urban renews Calendar access automatically. Disconnect calendar removes the saved connection from Urban, not your Google permissions.':'Your connection survives refreshes in this tab while Google access is valid (about an hour). Closing the tab, signing out or expiry can require reconnecting. Disconnect clears this tab access, not Google permissions.',a,'muted');
     if(!this.calendar.token){const b=this.button(a,'Connect Google Calendar',()=>this.run(b,async()=>{if(this.calendar.link){
         if(!this.calendar.clientId)await this.calendar.restore(this.calendar.owner);
         if(!this.calendar.token&&this.calendar.clientId)await this.calendar.authorize(this.calendar.clientId,this.calendar.owner);

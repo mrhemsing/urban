@@ -49,3 +49,20 @@ test('two independent clients share saved records and stale edits cannot overwri
  const latest=await getDoc(doc(first,`users/owner/records/${id}`));
  if(latest.data().body!=='Updated on second client'||latest.data().version!==2)throw new Error('Conflict protection failed');
 });
+test('library versions are private, preserved, and readable across clients',async()=>{
+ const {writeRecord,readPDF}=await import('../private-app/data.js');
+ const a=db('owner'),b=db('owner');
+ const file=new File(['%PDF-1.4\n','x'.repeat(680000),'\n%%EOF'],'opening.pdf');
+ const id=await writeRecord(a,'owner',{...blank('protocol'),title:'Opening'},file);
+ const ref=doc(b,'users','owner','records',id);
+ const record={...(await getDoc(ref)).data(),id};
+ const first=record.files[0];
+ if((await readPDF(b,'owner',id,first)).size!==file.size)throw Error('incomplete PDF');
+ const part='users/owner/records/'+id+'/pdf/'+first.key+'_0';
+ for(const client of [db(null),db('other'),db('owner',false)])await assertFails(getDoc(doc(client,part)));
+ await assertFails(deleteDoc(doc(a,part)));
+ await writeRecord(a,'owner',record,new File(['%PDF-1.4\nnew\n%%EOF'],'new.pdf'));
+ const files=(await getDoc(ref)).data().files;
+ if(files.length!==2||files[0].key!==first.key||files[1].name!=='new.pdf')throw Error('Missing history');
+ await writeRecord(b,'owner',{...blank('training'),title:'Reception',libraryId:id,assessment:'Competent',trainedOn:'2026-12-11'});
+});

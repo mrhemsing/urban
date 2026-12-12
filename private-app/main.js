@@ -27,7 +27,7 @@ async function main(){
       if(!allowed)ui.clear(state.state!=='checking');
       if(allowed)ui.restoreCalendar(state.uid);
       $('#app').hidden=!allowed;$('#gate').hidden=allowed;$('#logout').hidden=state.state==='signed-out';$('#login').hidden=state.state==='checking'||allowed;
-      $('#identity').textContent=allowed?`Signed in as ${state.email}`:'';
+      $('#identity').textContent=allowed?'Linda':'';
       $('#gate-text').textContent=state.state==='checking'?'Checking access…':state.state==='denied'?'This account is not approved, or the private database setup is incomplete. Ask the app owner to verify access.':'Sign in using your dedicated Urban Google account. Your personal and shared accounts are not connected.';
     },records=>ui.setRecords(records),()=>ui.message('Private data access failed. No records have been exposed. Check the approved account and backend setup.'));
   }catch(error){$('#gate-text').textContent=error.message;$('#login').hidden=true;}

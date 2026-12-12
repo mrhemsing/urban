@@ -9,6 +9,7 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-urban-manager \"node --test tests/rules.test.js\""
   },
   "dependencies": {
+    "@fontsource/poppins": "^5.3.1",
     "firebase": "^13.5.0"
   },
   "devDependencies": {

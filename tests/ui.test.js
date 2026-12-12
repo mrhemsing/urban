@@ -40,3 +40,26 @@ test('month/week grids include all-day spans with exclusive end and safe event t
  [...d.querySelectorAll('button')].find(b=>b.textContent==='Week').click();await new Promise(r=>setTimeout(r,0));assert.equal(d.querySelectorAll('.calendar-day').length,7);
  [...d.querySelectorAll('button')].find(b=>b.textContent==='Next').click();await new Promise(r=>setTimeout(r,0));assert.equal(d.querySelectorAll('.calendar-event').length,0);
 });
+test('Tasks shows only open active project steps and saves to the original project',async()=>{
+ const {ui,d,saved}=setup();
+ ui.setRecords(['active','later','archived','done'].map(status=>({...blank('project'),id:status,title:'Training '+status,status,steps:[{text:'Finished',done:true},{text:'Review',done:false}]})));
+ ui.go(0);const content=d.querySelector('#content');
+ assert.equal(content.querySelectorAll('input').length,1);assert.ok(!content.textContent.includes('Finished'));
+ d.querySelector('#search').value='review';ui.render();
+ content.querySelector('input').click();await new Promise(r=>setTimeout(r,0));
+ assert.equal(saved.length,1);assert.equal(saved[0].id,'active');assert.ok(saved[0].steps[1].done);
+ assert.equal(content.querySelectorAll('input').length,0);
+ ui.go(3);assert.ok(content.querySelector('input').checked);
+});
+test('durable Calendar does not show session expiry warning',()=>{
+ const {ui,d}=setup();ui.calendar.link=async()=>{};ui.go(1);
+ assert.match(d.body.textContent,/renews Calendar/);assert.doesNotMatch(d.body.textContent,/about an hour/);
+});
+test('Library PDFs link to staff training without new checklist fields',async()=>{
+ const {ui,d,set,saved}=setup();
+ ui.openEditor('protocol');assert.ok(d.querySelector('#library-file'));set('title','Opening');set('category','Printable checklists');await ui.saveEditor();
+ ui.openEditor('training');assert.equal(d.querySelector('#field-steps'),null);
+ set('title','Reception');set('libraryId',saved[0].id);set('assessment','Needs practice');await ui.saveEditor();
+ ui.go(6);assert.match(d.querySelector('#content').textContent,/Library: Opening/);
+ ui.go(7);assert.match(d.querySelector('#content').textContent,/Opening/);
+});
