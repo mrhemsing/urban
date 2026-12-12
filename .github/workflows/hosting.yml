@@ -42,6 +42,7 @@ jobs:
       - run: npm run build
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:
+          token_format: access_token
           project_id: urban-a7623
           workload_identity_provider: projects/604540520174/locations/global/workloadIdentityPools/urban-hosting/providers/github
           service_account: urban-hosting-ci@urban-a7623.iam.gserviceaccount.com
