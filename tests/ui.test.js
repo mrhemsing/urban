@@ -78,3 +78,17 @@ test('single steps have no bar; longer projects count all steps in both views',(
   }
  }
 });
+
+test('calendar settings collapse and day selection filters full-width agenda',()=>{
+ const {ui,d}=setup();ui.calendarDate=new Date(2026,11,15);
+ Object.assign(ui.calendar,{token:'test',calendar:'work',calendars:[{id:'work'}],events:[15,16].map(day=>({summary:'Team '+day,start:{date:'2026-12-'+day},end:{date:'2026-12-'+(day+1)}}))});
+ ui.go(1);
+ const settings=d.querySelector('#calendar-options'),toggle=d.querySelector('#calendar-settings');
+ assert.ok(settings.hidden);toggle.click();assert.ok(!settings.hidden);toggle.click();assert.ok(settings.hidden);
+ assert.equal(d.querySelectorAll('.calendar-grid .calendar-event').length,0);
+ d.querySelector('.calendar-day:has(i)').click();
+ assert.equal(d.querySelectorAll('.calendar-event').length,1);
+ assert.match(d.querySelector('.calendar-agenda').textContent,/Team 15/);
+ d.querySelector('.agenda-heading button').click();assert.equal(d.querySelectorAll('.calendar-event').length,2);
+ ui.go(0);assert.equal(d.querySelector('#calendar-settings'),null);
+});

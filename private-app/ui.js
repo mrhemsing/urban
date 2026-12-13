@@ -37,6 +37,8 @@ export class WorkspaceUI {
     this.d.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===this.active)));
     this.$('#add').hidden=!kind;this.$('#add').title=this.$('#add').ariaLabel=`Add ${LABELS[kind]?.toLowerCase()||'record'}`;
     this.$('#filters').hidden=this.active===1;
+    this.$('#description').hidden=this.active===1;
+    this.$('#calendar-settings')?.remove();
     if(this.active===1){this.renderCalendar();return;}
     if(this.personId && this.active===4){this.renderPerson();return;}
     let records=filtered(this.records,{kind,team:this.$('#team').value,query:this.$('#search').value,archived:this.$('#archived').checked});
@@ -225,30 +227,77 @@ export class WorkspaceUI {
   }
   renderCalendarGrid(){
     const {start}=this.calendarRange(),a=this.card('',true);
+    a.classList.add('calendar-panel');
     const toolbar=this.el('div','',a,'calendar-toolbar');
+    const travel=this.el('div','',toolbar,'calendar-travel');
     const move=async(delta)=>{const d=this.calendarDate;this.calendarDate=this.calendarView==='Week'?new Date(d.getFullYear(),d.getMonth(),d.getDate()+delta*7):new Date(d.getFullYear(),d.getMonth()+delta,1);this.calendarRange();await this.calendar.refresh();this.render();};
-    for(const [text,delta] of [['Previous',-1],['Next',1]]){const b=this.button(toolbar,text,()=>this.run(b,()=>move(delta)));}
+    for(const [text,delta] of [['Previous',-1],['Next',1]]){const b=this.button(travel,text,()=>this.run(b,()=>move(delta)));b.title=text;b.setAttribute('aria-label',text);b.className='cal-'+text;}
     this.el('h2',this.calendarDate.toLocaleDateString(undefined,{month:'long',year:'numeric'}),toolbar);
-    const today=this.button(toolbar,'Today',()=>this.run(today,async()=>{this.calendarDate=new Date();this.calendarRange();await this.calendar.refresh();this.render();}));
-    for(const mode of ['Month','Week']){const b=this.button(toolbar,mode,()=>this.run(b,async()=>{this.calendarView=mode;this.calendarRange();await this.calendar.refresh();this.render();}));b.setAttribute('aria-pressed',String(this.calendarView===mode));}
-    this.el('p','Times use your device timezone. Tap an event for details.',a,'muted');
+    const today=this.button(travel,'Today',()=>this.run(today,async()=>{this.calendarDate=new Date();this.calendarRange();await this.calendar.refresh();this.render();}));
+    const modes=this.el('div','',toolbar,'calendar-modes');
+    for(const mode of ['Month','Week']){const b=this.button(modes,mode,()=>this.run(b,async()=>{this.calendarView=mode;this.calendarRange();await this.calendar.refresh();this.render();}));b.setAttribute('aria-pressed',String(this.calendarView===mode));}
+
     const grid=this.el('div','',a,'calendar-grid');
     for(const day of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])this.el('div',day,grid,'calendar-day-label');
-    for(let i=0;i<(this.calendarView==='Week'?7:42);i++){
-      const day=new Date(start);day.setDate(day.getDate()+i);const next=new Date(day);next.setDate(next.getDate()+1);
-      const cell=this.el('div','',grid,'calendar-day');if(dateString(day)===dateString(new Date()))cell.classList.add('is-today');
-      this.el('span',String(day.getDate()),cell,'day-number');cell.setAttribute('aria-label',day.toLocaleDateString());
+    const agenda=this.el('div','',a,'calendar-agenda');
+    const days=[];
+    const week=this.calendarView==='Week';
+    const show=selected=>{
+      agenda.replaceChildren();
+      const heading=this.el('div','',agenda,'agenda-heading');
+      this.el('h3',selected?selected.label:week?'This week’s events':'Events this month',heading);
+      if(selected)this.button(heading,'Show all',()=>show(null));
+      for(const entry of days)entry.cell.setAttribute('aria-pressed',String(entry===selected));
+      const entries=selected?[selected]:days.filter(d=>!d.outside);
+      let count=0;
+      for(const entry of entries){
+        if(!entry.events.length)continue;
+        if(!selected)this.el('div',entry.label,agenda,'agenda-date');
+        for(const {event,begin,finish} of entry.events){
+          count++;
+          const detail=this.el('details','',agenda,'calendar-event');
+          const line=this.el('summary','',detail);
+          const clock=date=>date.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+          this.el('span',event.start.date?'All day':begin<entry.day?'Continues':clock(begin),line,'agenda-time');
+          this.el('span',event.summary||'Untitled event',line);
+          if(!event.start.date)this.el('p',begin.toLocaleString()+' – '+finish.toLocaleString(),detail);
+          if(event.location)this.el('p',event.location,detail);
+          if(event.description)this.el('p',event.description,detail);
+        }
+      }
+      if(!count)this.el('p',selected?'No events on this day.':'No events in this range.',agenda,'muted');
+    };
+    for(let i=0;i<(week?7:42);i++){
+      const day=new Date(start);day.setDate(day.getDate()+i);
+      const next=new Date(day);next.setDate(next.getDate()+1);
+      const outside=!week&&day.getMonth()!==this.calendarDate.getMonth();
+      const label=day.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+      const cell=this.button(grid,'',()=>show(entry));cell.className='calendar-day';
+      const entry={day,cell,label,outside,events:[]};days.push(entry);
+      if(outside)cell.classList.add('outside');
+      if(dateString(day)===dateString(new Date()))cell.setAttribute('aria-current','date');
+      this.el('span',String(day.getDate()),cell,'day-number');
       for(const event of this.calendar.events){
         const begin=event.start?.date?new Date(event.start.date+'T00:00:00'):new Date(event.start?.dateTime);
         const finish=event.end?.date?new Date(event.end.date+'T00:00:00'):new Date(event.end?.dateTime||begin.getTime()+1);
-        if(begin<next&&finish>day){const detail=this.el('details','',cell,'calendar-event');this.el('summary',(event.start?.date?'':begin.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+' ')+(event.summary||'Untitled event'),detail);this.el('p',event.start?.date?'All day':begin.toLocaleString(),detail);if(event.description)this.el('p',event.description,detail);}
+        if(begin<next&&finish>day)entry.events.push({event,begin,finish});
       }
+      cell.setAttribute('aria-label',label+', '+entry.events.length+' events');
+      const dots=this.el('span','',cell,'event-dots');
+      for(let n=0;n<Math.min(3,entry.events.length);n++)this.el('i','',dots);
     }
-    if(!this.calendar.events.length)this.el('p','No events in this date range.',a);
+    show(null);
   }
   renderCalendar(){
     this.calendarRange();
-    const a=this.card('Urban work calendar',true);
+    const a=this.card('Calendar settings',true);
+    if(this.calendar.calendar){
+      a.id='calendar-options';a.hidden=true;
+      const toggle=this.button(this.$('#add').parentElement,'Settings',()=>{
+        a.hidden=!a.hidden;toggle.setAttribute('aria-expanded',String(!a.hidden));
+      });
+      toggle.id='calendar-settings';toggle.setAttribute('aria-controls',a.id);toggle.setAttribute('aria-expanded','false');
+    }
     this.el('p','Connect with the same dedicated account used for Urban. Choose its work calendar below; your other accounts are not connected.',a);
     this.el('p',this.calendar.link?'Urban renews Calendar access automatically. Disconnect calendar removes the saved connection from Urban, not your Google permissions.':'Your connection survives refreshes in this tab while Google access is valid (about an hour). Closing the tab, signing out or expiry can require reconnecting. Disconnect clears this tab access, not Google permissions.',a,'muted');
     if(!this.calendar.token){const b=this.button(a,'Connect Google Calendar',()=>this.run(b,async()=>{if(this.calendar.link){
