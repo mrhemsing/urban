@@ -147,3 +147,13 @@ article.record-card .row{min-height:44px;padding:5px 0;overflow-wrap:anywhere}
 .file-row button{flex:none;font-size:12px;background:var(--tint)}
 .pdf-viewer img{display:block;max-width:100%;max-height:70vh;margin:12px auto}
 #fields input[type=file]{max-width:100%;font-size:13px}
+
+#reorder{margin-left:auto;background:var(--blush);color:var(--deep);font-weight:600;min-height:40px;padding:6px 12px}
+.priority-editor{padding:18px}
+.priority-editor ol{max-height:50dvh;overflow:auto;padding:0}
+.priority-editor li{display:flex;align-items:center;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
+.priority-editor li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.priority-editor li button{min-width:40px;padding:6px;background:var(--tint);color:var(--deep)}
+.priority-editor li button:disabled{opacity:.35;cursor:default}
+.priority-editor .actions{justify-content:flex-end}
+@media(max-width:550px){.filters:has(#reorder) label:last-of-type{grid-column:1;align-self:center}.filters #reorder{grid-column:2}}

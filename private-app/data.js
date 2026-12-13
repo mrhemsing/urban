@@ -57,3 +57,12 @@ export async function writeRecord(db, uid, record, file) {
   });
   return ref.id;
 }
+
+export async function saveProjectOrder(db,uid,ids,version){
+  const ref=doc(db,'users',uid,'preferences','projectOrder');
+  await runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);
+    if((snap.data()?.version||0)!==version)throw Error('Priorities changed on another device. Cancel and reopen Reorder.');
+    tx.set(ref,{ids,version:version+1});
+  });
+}

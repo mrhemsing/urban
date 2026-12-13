@@ -84,3 +84,18 @@ test('private attachments append, survive edits and reject unapproved access for
    await assertFails(getDoc(doc(db(null),part)));
  }
 });
+
+test('project priorities sync only for owner and reject stale edits',async()=>{
+ const {saveProjectOrder}=await import('../private-app/data.js');
+ const path='users/owner/preferences/projectOrder';
+ await saveProjectOrder(db('owner'),'owner',['B','A'],0);
+ const b=db('owner');
+ if((await getDoc(doc(b,path))).data().ids.join()!=='B,A')throw Error('Not synced');
+ await saveProjectOrder(b,'owner',['A','B'],1);
+ let rejected=false;
+ try{await saveProjectOrder(db('owner'),'owner',['B','A'],1)}catch(e){rejected=e.message.includes('another device')}
+ if(!rejected)throw Error('Overwrote newer order');
+ for(const client of [db(null),db('other'),db('owner',false)]){
+   await assertFails(getDoc(doc(client,path)));await assertFails(setDoc(doc(client,path),{ids:[],version:3}));
+ }
+});

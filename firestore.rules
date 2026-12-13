@@ -37,6 +37,14 @@ service cloud.firestore {
         && request.resource.data.bytes is bytes && request.resource.data.bytes.size() <= 655360
         && getAfter(/databases/$(database)/documents/users/$(uid)/records/$(id)).data.kind in ['protocol','hr','finance','meeting','note'];
     }
+    match /users/{uid}/preferences/projectOrder {
+      allow get: if owner(uid);
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(['ids','version'])
+        && request.resource.data.ids is list && request.resource.data.ids.size() <= 5000
+        && request.resource.data.version is int
+        && request.resource.data.version == (resource == null ? 1 : resource.data.version + 1);
+    }
     match /users/{uid}/records/{id} {
       allow read: if owner(uid);
       allow create: if owner(uid) && validRecord(request.resource.data)

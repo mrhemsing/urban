@@ -70,6 +70,7 @@ export class WorkspaceUI {
   }
   clear(forgetCalendar=true){
     if(forgetCalendar){try{this.viewStore?.removeItem('urban-view');}catch{}}
+    this.projectOrder=null;this.d.querySelector('.priority-editor')?.remove();
     this.viewOwner=null;this.pendingProfile='';this.active=0;this.calendarDate=null;this.calendarView=null;
     this.session++;if(this.picker.open)this.picker.close();this.d.querySelectorAll('.pdf-viewer').forEach(v=>v.close());this.records=[];this.personId='';this.editing=null;if(forgetCalendar)this.calendar.disconnect();else this.calendar.reset?.();this.dialog.close();this.$('#fields').replaceChildren();this.$('#search').value='';this.$('#identity').textContent='';this.content.replaceChildren();this.message('');}
   go(index,personId=''){this.pendingProfile='';this.active=index;this.personId=personId;this.$('#search').value='';this.render();this.$('#heading').focus();}
@@ -82,6 +83,7 @@ export class WorkspaceUI {
     this.$('#filters').hidden=this.active===1;
     this.$('#description').hidden=this.active===1;
     this.$('#calendar-settings')?.remove();
+    this.$('#reorder')?.remove();
     if(this.active===1){this.renderCalendar();return;}
     if(this.personId && kind==='staff'){this.renderPerson();return;}
     let records=filtered(this.records,{kind,team:this.$('#team').value,query:this.$('#search').value,archived:this.$('#archived').checked});
@@ -101,9 +103,66 @@ export class WorkspaceUI {
     if(this.active===2){records.push(...filtered(this.records,{kind:'note',team:this.$('#team').value,query:this.$('#search').value,archived:this.$('#archived').checked}));
     }
     records.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.title.localeCompare(b.title));
+    if(kind==='project'){
+      const ranks=new Map((this.projectOrder?.ids||[]).map((id,i)=>[id,i]));
+      records.sort((a,b)=>(ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity));
+      const visible=records.filter(r=>r.status!=='archived');
+      if(visible.length>1){
+        const reorder=this.button(this.$('#filters'),'Reorder',()=>this.reorderProjects(visible,ranks));
+        reorder.id='reorder';reorder.disabled=!this.projectOrder;
+        if(!this.projectOrder)reorder.title='Waiting for saved priorities';
+      }
+    }
     if(!records.length){const a=this.card('Nothing here yet',true);this.el('p','Add your first record, or adjust the team and search filters.',a,'muted');}
     if(this.active===8 && records.length){const a=this.card('Total shown expenses',true);this.el('p',new Intl.NumberFormat(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}).format(records.filter(r=>r.status!=='archived').reduce((total,r)=>total+r.amount,0)),a,'metric');this.el('p','Amounts use your clinic’s currency. This is an expense log, not a bank connection or accounting system.',a,'muted');}
     records.forEach(r=>this.renderRecord(r));
+  }
+  reorderProjects(visible,ranks){
+    const epoch=this.session,version=this.projectOrder.version;
+    const all=this.records.filter(r=>r.kind==='project').sort((a,b)=>
+      (ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity)||
+      (a.due||'9999').localeCompare(b.due||'9999')||a.title.localeCompare(b.title));
+    const included=new Set(visible.map(r=>r.id));
+    const rows=visible.slice();
+    const panel=this.el('dialog','',this.d.body,'priority-editor');
+    panel.setAttribute('aria-label','Reorder projects and goals');
+    panel.onclose=()=>panel.remove();
+    this.el('h2','Reorder priorities',panel);
+    this.el('p','Highest priority first. Only the projects shown will move.',panel,'muted');
+    const list=this.el('ol','',panel);
+    const status=this.el('div','',panel);status.setAttribute('role','status');
+    const draw=()=>{
+      list.replaceChildren();
+      rows.forEach((r,i)=>{
+        const row=this.el('li','',list);
+        this.el('span',(i+1)+'. '+r.title,row);
+        for(const [text,label,target] of [['Top','Move to top',0],['↑','Move up',i-1],['↓','Move down',i+1]]){
+          const button=this.button(row,text,()=>{
+            rows.splice(i,1);rows.splice(target,0,r);draw();
+            const moved=list.children[target];moved.focus();moved.scrollIntoView?.({block:'nearest'});
+            status.textContent=r.title+' moved to '+(target+1)+' of '+rows.length;
+          });
+          row.tabIndex=-1;button.disabled=target<0||target>=rows.length||target===i;
+          button.setAttribute('aria-label',label+': '+r.title);
+        }
+      });
+    };
+    draw();
+    const controls=this.el('div','',panel,'actions');
+    const cancel=this.button(controls,'Cancel',()=>panel.close());
+    const save=this.button(controls,'Save order',async()=>{
+      let n=0;
+      const ids=all.map(r=>included.has(r.id)?rows[n++].id:r.id);
+      save.disabled=cancel.disabled=list.inert=true;
+      try{
+        await this.store.saveOrder(ids,version);
+        if(epoch!==this.session)return;
+        panel.close();this.message('Priority order saved.');
+      }catch(error){status.textContent=error.message;}
+      finally{save.disabled=cancel.disabled=list.inert=false;}
+    },true);
+    panel.oncancel=e=>{if(save.disabled)e.preventDefault();};
+    panel.showModal();
   }
   documentActions(parent,item,file){
     const pdf=!file.ext||file.ext==='pdf';

@@ -193,3 +193,19 @@ test('HR, expenses, meetings and notes have multi-file editors and compact file 
    assert.match(d.querySelector('.attachments').textContent,/Download.*Open image/);
  }
 });
+
+test('priority controls preserve filtered slots and override date order only on projects',async()=>{
+ const {ui,d}=setup();
+ const proto=d.defaultView.HTMLDialogElement.prototype;
+ proto.showModal=function(){this.open=true};proto.close=function(){this.remove()};
+ ui.projectOrder={ids:[],version:0};
+ ui.setRecords(['A','B','C','D'].map((title,i)=>({...blank('project'),title,id:title,team:i===1?'VA':'CSR',due:'2027-01-0'+(i+1)})));
+ ui.go(3);d.querySelector('#team').value='CSR';ui.render();
+ ui.store.saveOrder=async(ids,version)=>{assert.equal(version,0);ui.projectOrder={ids,version:1};ui.render()};
+ d.querySelector('#reorder').click();
+ for(const label of ['Move up: D','Move down: D','Move to top: D'])d.querySelector('[aria-label="'+label+'"]').click();
+ d.querySelector('.priority-editor .primary').click();await new Promise(r=>setTimeout(r,0));
+ assert.deepEqual(ui.projectOrder.ids,['D','B','A','C']);
+ assert.equal(d.querySelector('.record-head h2').textContent,'D');
+ ui.go(0);assert.equal(d.querySelector('#reorder'),null);
+});

@@ -2,7 +2,7 @@ import {initializeApp} from 'firebase/app';
 import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, setPersistence, browserSessionPersistence, reauthenticateWithPopup} from 'firebase/auth';
 import {getFirestore, doc, collection, getDoc, onSnapshot} from 'firebase/firestore';
 import {validate} from './domain.js';
-import {writeRecord,readAttachment} from './data.js';
+import {saveProjectOrder,writeRecord,readAttachment} from './data.js';
 export async function createStore(config) {
   const app=initializeApp(config.firebase);
   const auth=getAuth(app);
@@ -19,7 +19,7 @@ export async function createStore(config) {
   let generation=0;
   return {
     link,
-    observe(onState,onData,onError) {
+    observe(onState,onData,onError,onOrder) {
       return onAuthStateChanged(auth,async user=>{
         const run=++generation;
         unsubscribe(); unsubscribe=()=>{}; current=null;
@@ -32,7 +32,10 @@ export async function createStore(config) {
           if(run!==generation) return;
           current=user;
           onState({state:'signed-in',email:user.email,uid:user.uid});
-          unsubscribe=onSnapshot(collection(db,'users',user.uid,'records'), snapshot=>{
+          const stopOrder=onSnapshot(doc(db,'users',user.uid,'preferences','projectOrder'),snap=>{
+            if(run===generation&&current===user)onOrder(snap.data()||{ids:[],version:0});
+          },()=>{if(run===generation&&current===user)onOrder(null);});
+          const stopRecords=onSnapshot(collection(db,'users',user.uid,'records'), snapshot=>{
             if(run!==generation) return;
             try {
               const records=snapshot.docs.map(d=>{
@@ -45,6 +48,7 @@ export async function createStore(config) {
             if(run!==generation) return;
             current=null; onData([]); onState({state:'denied'});onError(error);
           });
+          unsubscribe=()=>{stopOrder();stopRecords();};
         }catch(error){if(run===generation){onState({state:'denied'});onError(error);}}
       });
     },
@@ -56,6 +60,10 @@ export async function createStore(config) {
       const blob=await readAttachment(db,current.uid,id,file);
       if(run!==generation||!current)throw Error('Sign-in changed.');
       return blob;
+    },
+    async saveOrder(ids,version){
+      if(!current)throw Error('Sign in first.');
+      return saveProjectOrder(db,current.uid,ids,version);
     },
     async save(record,file) {
       if(!current) throw new Error('Sign in with the approved account first.');
