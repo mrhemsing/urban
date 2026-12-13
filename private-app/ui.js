@@ -124,20 +124,32 @@ export class WorkspaceUI {
   renderRecord(record){
     const linked=this.active===0 && record.kind==='project';
     const a=this.card(linked?'Project: '+record.title:record.title);
-    if(this.active===0)a.classList.add('task-card');
-    if(linked){
-      const head=this.el('div','',a,'project-head');
-      head.append(a.querySelector('h2'));
-      const edit=this.button(head,'',()=>this.openEditor('project',record));
-      edit.title='Edit project';edit.setAttribute('aria-label',edit.title);
+    a.classList.add('record-card');
+    const head=this.el('div','',a,'record-head');
+    head.append(a.querySelector('h2'));
+    const icon=(label,path,click)=>{
+      const button=this.button(head,'',click);
+      button.title=label;button.setAttribute('aria-label',label);
       const svg=this.$('#add svg').cloneNode(true);
-      svg.querySelector('path').setAttribute('d','M15 5l4 4M4 20l4-1L21 6a2.83 2.83 0 0 0-4-4L4 15l-1 5z');
-      edit.append(svg);
+      svg.querySelector('path').setAttribute('d',path);
+      button.append(svg);
+      return button;
+    };
+    icon('Edit '+LABELS[record.kind].toLowerCase(),'M15 5l4 4M4 20l4-1L21 6a2.83 2.83 0 0 0-4-4L4 15l-1 5z',()=>this.openEditor(record.kind,record));
+    if(!linked){
+      const archived=record.status==='archived';
+      const archive=icon(archived?'Restore':'Archive',archived?'M4 10a8 8 0 1 1 1 7 M4 4v6h6':'M3 4h18v4H3z M5 8v12h14V8 M10 12h4',
+        ()=>this.update({...record,status:archived?'active':'archived'},archive));
     }
     const tags=this.el('div','',a,'record-status');
     this.el('span',record.team,tags,'tag');this.el('span',record.status,tags,record.status==='active'?'tag is-active':'tag');
     if(record.repeat!=='none')this.el('span',`Repeats ${record.repeat}`,tags,'tag');
-    if(record.due){if(this.active===0){const due=this.el('time','Due: '+record.due,tags,'task-date');due.dateTime=record.due;}else this.el('p',`${record.kind==='meeting'?'Meeting':'Due'}: ${record.due.replace('T',' · ')}`,a,'record-meta');if(record.due.slice(0,10)<dateString(new Date())&&record.status==='active')this.el('span','Overdue',tags,'tag overdue');}
+    if(record.due){
+      const prefix=record.kind==='meeting'?'Meeting: ':'Due: ';
+      const due=this.el('time',prefix+record.due.replace('T',' · '),tags,'record-date');
+      due.dateTime=record.due;
+      if(record.due.slice(0,10)<dateString(new Date())&&record.status==='active')this.el('span','Overdue',tags,'tag overdue');
+    }
     if(record.personId){const person=this.records.find(r=>r.id===record.personId&&r.kind==='staff');if(person)this.button(a,`Staff: ${person.title}`,()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff'),person.id));}
     if(record.kind==='finance')this.el('p',record.amount.toFixed(2),a,'metric');
     if(!linked && record.body){const details=this.el('details','',a);this.el('summary',record.kind==='protocol'?'Read protocol':'Read details / notes',details);this.el('p',record.body,details,'body-copy');}
@@ -185,16 +197,15 @@ export class WorkspaceUI {
     }
     if(linked)return;
     const actions=this.el('div','',a,'actions');
-    if(record.kind==='staff')this.button(actions,'Open profile',()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff'),record.id),true);
-    this.button(actions,'Edit',()=>this.openEditor(record.kind,record));
+    if(record.kind==='staff'&&this.personId!==record.id)this.button(actions,'Open profile',()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff'),record.id),true);
     if(record.kind==='task' && record.status==='active'){
       const b=this.button(actions,record.repeat==='none'?'Complete task':'Complete occurrence',()=>this.update(completeTask(record),b));
     }
-    const archive=this.button(actions,record.status==='archived'?'Restore':'Archive',()=>this.update({...record,status:record.status==='archived'?'active':'archived'},archive));
     if(record.kind==='meeting' && this.calendar.calendar && record.status!=='archived'){
       const b=this.button(actions,'Send / update in work calendar',()=>this.run(b,async()=>{await this.calendar.exportMeeting(record);this.message('Meeting saved to the selected work calendar as a 1-hour event.');}));
       this.el('p','Explicit send only; archiving here does not cancel the Google event.',a,'record-meta');
     }
+    if(!actions.childElementCount)actions.remove();
     return a;
   }
   renderPerson(){

@@ -157,9 +157,23 @@ test('calendar refresh keeps week and date; callback wins over a different tab',
 test('compact project date shares the tag row and pencil edits the original project',()=>{
  const {ui,d}=setup();
  ui.setRecords([{...blank('project'),id:'p',title:'Briefing',due:'2024-01-02',steps:[{text:'List',done:false}]}]);
- const card=d.querySelector('.task-card');
+ const card=d.querySelector('.record-card');
  assert.equal(card.querySelector('.record-status time').dateTime,'2024-01-02');
  assert.ok(card.querySelector('.overdue'));assert.equal(card.querySelector('.actions'),null);
  card.querySelector('[aria-label="Edit project"]').click();
  assert.equal(ui.editing.id,'p');
+});
+
+test('all record types share compact controls and inline dates',()=>{
+ const {ui,d}=setup();
+ for(const [page,kind] of [[0,'task'],[2,'meeting'],[2,'note'],[3,'project'],[4,'training'],[5,'staff'],[6,'protocol'],[7,'hr'],[8,'finance']]){
+   const due=['staff','note'].includes(kind)?'':kind==='meeting'?'2027-01-01T09:30':'2027-01-01';
+   ui.setRecords([{...blank(kind),id:'sample',title:'Sample',due}]);ui.go(page);
+   const card=d.querySelector('.record-card');
+   assert.equal(card.querySelectorAll('.record-head button svg').length,2);
+   assert.ok(card.querySelector('[aria-label="Archive"]'));
+   if(due)assert.equal(card.querySelector('.record-status time').dateTime,due);
+   card.querySelector('.record-head button').click();
+   assert.equal(ui.editing.kind,kind);ui.closeEditor();
+ }
 });
