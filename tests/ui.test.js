@@ -209,3 +209,14 @@ test('priority controls preserve filtered slots and override date order only on 
  assert.equal(d.querySelector('.record-head h2').textContent,'D');
  ui.go(0);assert.equal(d.querySelector('#reorder'),null);
 });
+
+test('remembering sign-in requires an explicit checkbox choice on a personal device',()=>{
+ const {d}=setup();
+ const input=d.querySelector('#remember-choice input');
+ assert.equal(input.type,'checkbox');
+ assert.equal(input.checked,false);
+ assert.equal(input.autocomplete,'off');
+ input.labels[0].click();
+ assert.equal(input.checked,true);
+ assert.match(d.querySelector('#remember-choice').textContent,/personal device/);
+});

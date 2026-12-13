@@ -35,7 +35,7 @@ Calendar behavior in this first version:
 
 Firestore rules require a verified Firebase identity whose UID matches the administrator-managed `access/owner` document. All records live under `users/{uid}/records`. Clients cannot change the grant, read another user's records or permanently delete records. Archiving is reversible. Rules enforce record type, field limits, server timestamps, immutable record kind/creation time and monotonic versions. Edits use transactions and reject stale versions rather than silently overwriting changes from another device.
 
-Firebase auth uses session persistence; database data uses memory cache only. The UI clears records, forms and calendar access on sign-out or access loss. Records are not stored in localStorage. Firebase and project administrators retain administrative access; this is not end-to-end encryption or an audited HR compliance product.
+Firebase auth defaults to tab-only sign-in unless the user selects “Keep me signed in on this device” at login. That browser then remembers the account across restarts until sign-out, credential invalidation or storage clearing; database data uses memory cache only. The UI clears records, forms and calendar access on sign-out or access loss. Records are not stored in localStorage. Firebase and project administrators retain administrative access; this is not end-to-end encryption or an audited HR compliance product.
 
 Repeating tasks advance by one interval from the previous due date when completed. Monthly dates clamp to the last valid day of the next month. Missed occurrences can be completed in sequence. No scheduler runs in the background and no completion-history log is implemented yet.
 

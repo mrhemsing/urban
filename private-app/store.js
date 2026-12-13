@@ -1,5 +1,5 @@
 import {initializeApp} from 'firebase/app';
-import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, setPersistence, browserSessionPersistence, reauthenticateWithPopup} from 'firebase/auth';
+import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, setPersistence, indexedDBLocalPersistence, browserSessionPersistence, reauthenticateWithPopup} from 'firebase/auth';
 import {getFirestore, doc, collection, getDoc, onSnapshot} from 'firebase/firestore';
 import {validate} from './domain.js';
 import {saveProjectOrder,writeRecord,readAttachment} from './data.js';
@@ -12,7 +12,7 @@ export async function createStore(config) {
     const call=httpsCallable(getFunctions(app),'urbanCalendar');
     link=async data=>(await call(data)).data;
   }
-  await setPersistence(auth,browserSessionPersistence);
+  // Let Firebase restore the existing session without changing its lifetime.
   const db=getFirestore(app);
   let current=null;
   let unsubscribe=()=>{};
@@ -52,7 +52,9 @@ export async function createStore(config) {
         }catch(error){if(run===generation){onState({state:'denied'});onError(error);}}
       });
     },
-    async login(){const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);},
+    async login(remember=false){
+      await setPersistence(auth,remember?indexedDBLocalPersistence:browserSessionPersistence);
+      const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);},
     async logout(){generation++;unsubscribe();current=null;await signOut(auth);},
     async attachment(id,file){
       if(!current)throw Error('Sign in first.');

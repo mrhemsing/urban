@@ -20,10 +20,12 @@ async function main(){
       calendar.authorize=authorize;
 
     }
-    $('#login').onclick=async()=>{try{$('#login').disabled=true;await store.login();}catch(error){ui.message(error.code==='auth/popup-closed-by-user'?'Sign-in cancelled.':error.code==='auth/popup-blocked'?'Allow the Google sign-in popup, then try again.':'Google sign-in could not finish. Check the account and app setup, then try again.');}finally{$('#login').disabled=false;}};
-    $('#logout').onclick=async()=>{ui.clear();$('#app').hidden=true;try{await store.logout();}catch{ui.message('Sign-out did not finish. Close this tab and sign out of Google on shared devices.');}};
+    $('#login').onclick=async()=>{try{$('#login').disabled=true;await store.login($('#remember').checked);}catch(error){ui.message(error.code==='auth/popup-closed-by-user'?'Sign-in cancelled.':error.code==='auth/popup-blocked'?'Allow the Google sign-in popup, then try again.':'Google sign-in could not finish. Check the account and app setup, then try again.');}finally{$('#login').disabled=false;}};
+    $('#logout').onclick=async()=>{ui.clear();$('#app').hidden=true;try{await store.logout();}catch{ui.message('Sign-out did not finish. Try again or clear this site's data before leaving the device.');}};
     store.observe(state=>{
       const allowed=state.state==='signed-in';
+      $('#remember-choice').hidden=state.state==='checking'||allowed;
+      if(allowed||state.state==='signed-out') $('#remember').checked=false;
       if(!allowed)ui.clear(state.state!=='checking');
       if(allowed){
         ui.restoreView(state.uid,window.sessionStorage);
