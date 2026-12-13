@@ -35,7 +35,7 @@ service cloud.firestore {
       allow get: if owner(uid);
       allow create: if owner(uid) && request.resource.data.keys().hasOnly(['bytes'])
         && request.resource.data.bytes is bytes && request.resource.data.bytes.size() <= 655360
-        && getAfter(/databases/$(database)/documents/users/$(uid)/records/$(id)).data.kind == 'protocol';
+        && getAfter(/databases/$(database)/documents/users/$(uid)/records/$(id)).data.kind in ['protocol','hr','finance','meeting','note'];
     }
     match /users/{uid}/records/{id} {
       allow read: if owner(uid);

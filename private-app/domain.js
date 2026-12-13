@@ -2,6 +2,7 @@ export const TEAMS = ['All teams', 'CSR', 'Technicians', 'Vets', 'VA'];
 export const KINDS = ['staff','task','meeting','project','hr','training','protocol','finance','note'];
 export const STATUSES = ['active','later','done','archived'];
 export const LABELS = {staff:'Staff member',task:'Task',meeting:'Meeting',project:'Project',hr:'HR record',training:'Training record',protocol:'Library item',finance:'Expense',note:'Note'};
+export const attachmentKinds=['hr','finance','meeting','note'];
 export const categories=['Printable checklists','Protocols & procedures','Training materials','Forms & templates','Clinic policies'];
 export function blank(kind) {
   return {...(kind==='protocol'?{category:categories[1],files:[]}:kind==='training'?{libraryId:'',trainedOn:'',assessment:''}:{}),kind,title:'',team:'All teams',personId:'',body:'',status:'active',due:'',repeat:'none',amount:0,steps:[],version:0};
@@ -56,7 +57,7 @@ export function stepsFromText(text, previous=[]) {
 }
 export function filtered(records,{kind,team='All teams',query='',personId='',archived=false}) {
   const q=query.trim().toLowerCase();
-  return records.filter(r=>(!kind || r.kind===kind) && (archived || r.status!=='archived') && (team==='All teams'||r.team===team||r.team==='All teams') && (!personId||r.personId===personId) && `${r.title} ${r.body} ${r.category||""} ${r.files?.at(-1)?.name||""}`.toLowerCase().includes(q));
+  return records.filter(r=>(!kind || r.kind===kind) && (archived || r.status!=='archived') && (team==='All teams'||r.team===team||r.team==='All teams') && (!personId||r.personId===personId) && `${r.title} ${r.body} ${r.category||""} ${r.files?.map(f=>f.name).join(' ')||''}`.toLowerCase().includes(q));
 }
 export function meetingEvent(record) {
   validate(record);

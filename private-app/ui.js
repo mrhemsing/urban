@@ -1,4 +1,4 @@
-import {categories,TEAMS, LABELS, blank, validate, dateString, completeTask, stepsFromText, filtered} from './domain.js';
+import {attachmentKinds,categories,TEAMS, LABELS, blank, validate, dateString, completeTask, stepsFromText, filtered} from './domain.js';
 export const SECTIONS = [
   ['Today & Tasks','task','One-off and repeating tasks. Completing a repeat advances its due date.'],
   ['Calendar',null,'Connect only the dedicated Urban account and choose its work calendar.'],
@@ -106,17 +106,23 @@ export class WorkspaceUI {
     records.forEach(r=>this.renderRecord(r));
   }
   documentActions(parent,item,file){
-    const open=this.button(parent,'Open PDF / Print',()=>this.run(open,async()=>{
+    const pdf=!file.ext||file.ext==='pdf';
+    const image=['jpg','jpeg','png'].includes(file.ext);
+    const open=this.button(parent,pdf?'Open PDF / Print':image?'Open image':'Download',()=>this.run(open,async()=>{
       const epoch=this.session;
-      const blob=await this.store.pdf(item.id,file);
+      const blob=await this.store.attachment(item.id,file);
       if(epoch!==this.session)return;
       const url=URL.createObjectURL(blob);
+      if(!pdf&&!image){
+        const link=this.el('a','',this.d.body);link.download=file.name;link.href=url;link.click();link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);return;
+      }
       const viewer=this.el('dialog','',this.d.body,'pdf-viewer');
       this.button(viewer,'Close',()=>viewer.close());
-      const download=this.el('a','Download PDF',viewer);download.href=url;download.download=file.name;
+      const download=this.el('a',pdf?'Download PDF':'Download image',viewer);download.href=url;download.download=file.name;
       const tab=this.el('a','Open in new tab',viewer);tab.href=url;tab.target='_blank';tab.rel='noopener';
-      this.el('p','Use the PDF viewer’s Print option. On a phone, open in a new tab or download first.',viewer,'muted');
-      const frame=this.el('iframe','',viewer);frame.title=item.title;frame.src=url;
+      if(pdf)this.el('p','Use the PDF viewer’s Print option. On a phone, open in a new tab or download first.',viewer,'muted');
+      const frame=this.el(pdf?'iframe':'img','',viewer);frame.title=item.title;frame.src=url;
       viewer.onclose=()=>{URL.revokeObjectURL(url);viewer.remove();};
       viewer.showModal();
     }));
@@ -153,6 +159,14 @@ export class WorkspaceUI {
     if(record.personId){const person=this.records.find(r=>r.id===record.personId&&r.kind==='staff');if(person)this.button(a,`Staff: ${person.title}`,()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff'),person.id));}
     if(record.kind==='finance')this.el('p',record.amount.toFixed(2),a,'metric');
     if(!linked && record.body){const details=this.el('details','',a);this.el('summary',record.kind==='protocol'?'Read protocol':'Read details / notes',details);this.el('p',record.body,details,'body-copy');}
+    if(attachmentKinds.includes(record.kind)&&record.files?.length){
+      const list=this.el('details','',a,'attachments');
+      this.el('summary','Attachments ('+record.files.length+')',list);
+      for(const file of record.files){
+        const row=this.el('div','',list,'file-row');
+        this.el('span',file.name,row);this.documentActions(row,record,file);
+      }
+    }
     if(record.kind==='protocol'){
       this.el('span',record.category||categories[1],tags,'tag');
       const files=record.files||[];
@@ -262,6 +276,13 @@ export class WorkspaceUI {
     if(kind==='task')this.field('repeat','Repeat','select',this.editing.repeat,['none','daily','weekly','monthly'].map(s=>[s,s]));
     if(kind==='finance'){const amount=this.field('amount','Expense amount (clinic currency)','number',this.editing.amount);amount.min=0;amount.max=1e9;amount.step='0.01';amount.required=true;}
     const body=this.field('body',kind==='staff'?'Role, contact details & manager notes':kind==='protocol'?'Protocol text, owner & document references':'Notes / details','textarea',this.editing.body);body.maxLength=20000;
+    if(attachmentKinds.includes(kind)){
+      const label=this.el('label','Attach files',this.$('#fields'));
+      const input=this.el('input','',label);input.id='record-files';input.type='file';input.multiple=true;
+      input.accept='.pdf,.jpg,.jpeg,.png,.docx,.xlsx,.csv';
+      this.el('small','PDF, JPG, PNG, DOCX, XLSX or CSV · up to 8 files, 5 MB total per save.',label);
+      if(this.editing.files?.length)this.el('p','Already attached: '+this.editing.files.map(f=>f.name).join(', '),this.$('#fields'),'record-meta');
+    }
     if(kind==='protocol'){
       this.field('category','Document type','select',this.editing.category||categories[1],categories.map(c=>[c,c]));
       const label=this.el('label',this.editing.files?.length?'Upload a new version (PDF, up to 5 MB)':'Attach PDF (up to 5 MB)',this.$('#fields'));
@@ -289,7 +310,7 @@ export class WorkspaceUI {
       record[e.name]=e.name==='amount'?Number(e.value):e.name==='steps'?stepsFromText(e.value,record.steps):e.value;
     });
     this.busy=true;this.$('#save').disabled=true;this.$('#cancel').disabled=true;this.$('#close-editor').disabled=true;
-    try {validate(record);await this.store.save(record,this.$('#library-file')?.files?.[0]);if(epoch!==this.session)return;this.busy=false;this.closeEditor();this.message('Saved to your private workspace.');}
+    try {validate(record);await this.store.save(record,this.$('#record-files')?Array.from(this.$('#record-files').files):this.$('#library-file')?.files?.[0]);if(epoch!==this.session)return;this.busy=false;this.closeEditor();this.message('Saved to your private workspace.');}
     catch(error){if(epoch===this.session)this.$('#form-error').textContent=error.message;}
     finally{this.busy=false;this.$('#save').disabled=false;this.$('#cancel').disabled=false;this.$('#close-editor').disabled=false;}
   }

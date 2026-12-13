@@ -2,7 +2,7 @@ import {initializeApp} from 'firebase/app';
 import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, setPersistence, browserSessionPersistence, reauthenticateWithPopup} from 'firebase/auth';
 import {getFirestore, doc, collection, getDoc, onSnapshot} from 'firebase/firestore';
 import {validate} from './domain.js';
-import {writeRecord,readPDF} from './data.js';
+import {writeRecord,readAttachment} from './data.js';
 export async function createStore(config) {
   const app=initializeApp(config.firebase);
   const auth=getAuth(app);
@@ -50,10 +50,10 @@ export async function createStore(config) {
     },
     async login(){const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);},
     async logout(){generation++;unsubscribe();current=null;await signOut(auth);},
-    async pdf(id,file){
+    async attachment(id,file){
       if(!current)throw Error('Sign in first.');
       const run=generation;
-      const blob=await readPDF(db,current.uid,id,file);
+      const blob=await readAttachment(db,current.uid,id,file);
       if(run!==generation||!current)throw Error('Sign-in changed.');
       return blob;
     },

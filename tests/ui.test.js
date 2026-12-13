@@ -177,3 +177,19 @@ test('all record types share compact controls and inline dates',()=>{
    assert.equal(ui.editing.kind,kind);ui.closeEditor();
  }
 });
+
+test('HR, expenses, meetings and notes have multi-file editors and compact file actions',async()=>{
+ for(const [kind,page] of [['hr',7],['finance',8],['meeting',2],['note',2]]){
+   const {ui,d}=setup();
+   ui.go(page);ui.openEditor(kind);
+   const input=d.querySelector('#record-files');assert.ok(input.multiple);
+   const file=new File(['a,b'],'sample.csv');
+   Object.defineProperty(input,'files',{value:[file]});
+   d.querySelector('#field-title').value='Record';
+   let sent;ui.store.save=async(r,files)=>{sent=files;};
+   await ui.saveEditor();assert.equal(sent[0],file);
+   ui.setRecords([{...blank(kind),id:'sample',title:'Record',files:[{name:'sample.csv',ext:'csv'},{name:'scan.jpg',ext:'jpg'}]}]);
+   assert.equal(d.querySelectorAll('.file-row').length,2);
+   assert.match(d.querySelector('.attachments').textContent,/Download.*Open image/);
+ }
+});

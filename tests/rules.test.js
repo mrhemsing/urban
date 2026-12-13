@@ -66,3 +66,21 @@ test('library versions are private, preserved, and readable across clients',asyn
  if(files.length!==2||files[0].key!==first.key||files[1].name!=='new.pdf')throw Error('Missing history');
  await writeRecord(b,'owner',{...blank('training'),title:'Reception',libraryId:id,assessment:'Competent',trainedOn:'2026-12-11'});
 });
+
+test('private attachments append, survive edits and reject unapproved access for each supported kind',async()=>{
+ const {writeRecord,readAttachment}=await import('../private-app/data.js');
+ const a=db('owner'),b=db('owner');
+ const files=[new File(['%PDF-1.4 %%EOF'],'notes.pdf'),new File(['a,b'],'items.csv')];
+ for(const kind of ['hr','finance','meeting','note']){
+   const id=await writeRecord(a,'owner',{...blank(kind),title:'Sample'},files);
+   const ref=doc(b,'users','owner','records',id);
+   const latest=async()=>({...((await getDoc(ref)).data()),id});
+   await writeRecord(b,'owner',{...await latest(),body:'Updated'});
+   await writeRecord(a,'owner',await latest(),files[1]);
+   const r=await latest();
+   if(r.files.length!==3||(await (await readAttachment(b,'owner',id,r.files[1])).text())!=='a,b')throw Error('Missing file');
+   const part='users/owner/records/'+id+'/pdf/'+r.files[0].key+'_0';
+   await assertFails(getDoc(doc(db('other'),part)));
+   await assertFails(getDoc(doc(db(null),part)));
+ }
+});
