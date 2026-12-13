@@ -46,3 +46,15 @@ test('visible range fetches every event page',async()=>{
  globalThis.fetch=async url=>{urls.push(url);return {ok:true,status:200,json:async()=>url.includes('pageToken')?{items:[{id:'b'}]}:{items:[{id:'a'}],nextPageToken:'next'}};};
  try{await c.refresh();assert.equal(c.events.length,2);assert.equal(urls.length,2);assert.match(urls[0],/timeMax=/);assert.match(urls[1],/pageToken=next/);}finally{globalThis.fetch=originalFetch;}
 });
+
+test('direct events target selected calendar and include duration and reminder',async()=>{
+ const cal=new WorkCalendar();cal.calendar='work/test';
+ let call;cal.request=async(path,opts)=>{call={path,...opts};};
+ const event={calendarId:cal.calendar,title:'Visit',start:'2026-12-19T09:00',duration:'45',reminder:'30',notes:'Review',eventId:'abc123'};
+ await assert.rejects(cal.createEvent({...event,duration:'0'}));
+ await assert.rejects(cal.createEvent({...event,calendarId:'other'}));
+ assert.equal(call,undefined);await cal.createEvent(event);
+ assert.equal(call.path,'calendars/work%2Ftest/events');assert.equal(call.method,'POST');
+ const data=JSON.parse(call.body);assert.equal(Date.parse(data.end.dateTime)-Date.parse(data.start.dateTime),45*60000);
+ assert.deepEqual(data.reminders.overrides,[{method:'popup',minutes:30}]);
+});

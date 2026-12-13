@@ -27,7 +27,7 @@ export class WorkspaceUI {
       this.button(picker,label,()=>{picker.close();this.openEditor(kind);},true);
     }
     this.button(picker,'Cancel',()=>picker.close());
-    this.$('#add').onclick=()=>this.active===2?picker.showModal():this.openEditor(SECTIONS[this.active][1]);
+    this.$('#add').onclick=()=>this.active===1?this.openEvent():this.active===2?picker.showModal():this.openEditor(SECTIONS[this.active][1]);
     this.$('#cancel').onclick=this.$('#close-editor').onclick=()=>this.closeEditor();
     this.dialog.addEventListener('cancel',e=>{if(this.busy)e.preventDefault();});
     this.$('#edit-form').onsubmit=e=>{e.preventDefault();this.saveEditor();};
@@ -81,7 +81,7 @@ export class WorkspaceUI {
     const [title,kind,description]=SECTIONS[this.active];
     this.content.replaceChildren();this.$('#heading').textContent=title;this.$('#description').textContent=description;
     this.d.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===this.active)));
-    this.$('#add').hidden=!kind;this.$('#add').title=this.$('#add').ariaLabel=this.active===2?'Add meeting or note':`Add ${LABELS[kind]?.toLowerCase()||'record'}`;
+    this.$('#add').hidden=!kind&&!this.calendar.calendar;this.$('#add').title=this.$('#add').ariaLabel=this.active===1?'Add calendar event':this.active===2?'Add meeting or note':`Add ${LABELS[kind]?.toLowerCase()||'record'}`;
     this.$('#filters').hidden=this.active===1;
     this.$('#description').hidden=this.active===1;
     this.$('#calendar-settings')?.remove();
@@ -329,6 +329,23 @@ export class WorkspaceUI {
     if(choices){choices.forEach(([value,text])=>{const o=this.el('option',text,e);o.value=value;});}else if(type!=='textarea')e.type=type;
     e.value=value??'';return e;
   }
+  openEvent(){
+    const calendarId=this.calendar.calendar;
+    if(!calendarId)return;
+    this.editing={kind:'event',calendarId,eventId:crypto.randomUUID().replaceAll('-','')};
+    const fields=this.$('#fields');fields.replaceChildren();this.$('#form-error').textContent='';
+    this.$('#editor-heading').textContent='Add calendar event';
+    const name=this.calendar.calendars.find(c=>c.id===calendarId)?.summary||calendarId;
+    this.el('p','Saves directly to Google Calendar: '+name,fields,'muted');
+    const title=this.field('title','Event title','text','');title.required=true;title.maxLength=160;
+    const day=this.$('.calendar-day[aria-pressed="true"]')?.dataset.date||dateString(this.calendarDate);
+    this.field('start','Start (device time)','datetime-local',day+'T09:00').required=true;
+    const duration=this.field('duration','Duration (minutes)','number','60');
+    duration.required=true;duration.min=1;duration.max=1440;
+    this.field('reminder','Reminder','select','default',[['default','Calendar default'],['none','None'],['0','At start'],['10','10 minutes before'],['30','30 minutes before'],['60','1 hour before'],['1440','1 day before']]);
+    this.field('notes','Notes (visible on calendar)','textarea','').maxLength=5000;
+    this.dialog.showModal();title.focus();
+  }
   openEditor(kind,record=null){
     this.editing=structuredClone(record||blank(kind));this.$('#fields').replaceChildren();this.$('#form-error').textContent='';
     this.$('#editor-heading').textContent=`${record?.id?'Edit':'Add'} ${LABELS[kind].toLowerCase()}`;
@@ -384,7 +401,19 @@ export class WorkspaceUI {
       record[e.name]=e.name==='amount'?Number(e.value):e.name==='steps'?stepsFromText(e.value,record.steps):e.value;
     });
     this.busy=true;this.$('#save').disabled=true;this.$('#cancel').disabled=true;this.$('#close-editor').disabled=true;
-    try {validate(record);await this.store.save(record,this.$('#record-files')?Array.from(this.$('#record-files').files):this.$('#library-file')?.files?.[0]);if(epoch!==this.session)return;this.busy=false;this.closeEditor();this.message('Saved to your private workspace.');}
+    try {
+      if(record.kind==='event'){
+        await this.calendar.createEvent(record);
+        if(epoch!==this.session)return;
+        this.busy=false;this.closeEditor();
+        this.calendarDate=new Date(record.start);this.calendarRange();
+        this.message('Event saved to Google Calendar.');
+        try{await this.calendar.refresh();}
+        catch{if(epoch===this.session)this.message('Event saved. Refresh Calendar to see it.');}
+        if(epoch===this.session)this.render();
+        return;
+      }
+      validate(record);await this.store.save(record,this.$('#record-files')?Array.from(this.$('#record-files').files):this.$('#library-file')?.files?.[0]);if(epoch!==this.session)return;this.busy=false;this.closeEditor();this.message('Saved to your private workspace.');}
     catch(error){if(epoch===this.session)this.$('#form-error').textContent=error.message;}
     finally{this.busy=false;this.$('#save').disabled=false;this.$('#cancel').disabled=false;this.$('#close-editor').disabled=false;}
   }
@@ -460,6 +489,7 @@ export class WorkspaceUI {
         const finish=event.end?.date?new Date(event.end.date+'T00:00:00'):new Date(event.end?.dateTime||begin.getTime()+1);
         if(begin<next&&finish>day)entry.events.push({event,begin,finish});
       }
+      cell.dataset.date=dateString(day);
       cell.setAttribute('aria-label',label+', '+entry.events.length+' events');
       const dots=this.el('span','',cell,'event-dots');
       for(let n=0;n<Math.min(3,entry.events.length);n++)this.el('i','',dots);

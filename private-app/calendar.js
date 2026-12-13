@@ -71,6 +71,22 @@ export class WorkCalendar {
     this.events=events.filter(e=>e.status!=='cancelled');return this.events;
   }
 
+  async createEvent({calendarId,eventId,title,start,duration,reminder,notes}){
+    if(!this.calendar||calendarId!==this.calendar)throw Error('Check the selected work calendar first.');
+    const begin=new Date(start),minutes=Number(duration);
+    if(!title.trim()||!Number.isFinite(begin.getTime())||!Number.isInteger(minutes)||minutes<1||minutes>1440)
+      throw Error('Enter a title, start time and duration between 1 and 1440 minutes.');
+    const event={id:eventId,summary:title.trim(),description:notes,
+      start:{dateTime:begin.toISOString()},end:{dateTime:new Date(+begin+minutes*60000).toISOString()}};
+    if(reminder!=='default')event.reminders={useDefault:false,overrides:reminder==='none'?[]:[{method:'popup',minutes:Number(reminder)}]};
+    try{
+      await this.request('calendars/'+encodeURIComponent(calendarId)+'/events',{method:'POST',body:JSON.stringify(event)});
+    }catch(error){
+      if(error.status===409)throw Error('Event already exists. Close this form and refresh Calendar.');
+      throw error;
+    }
+  }
+
   async exportMeeting(record){
     if(!this.calendar) throw new Error('Choose the Urban work calendar first.');
     const payload=meetingEvent(record);

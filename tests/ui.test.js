@@ -255,3 +255,14 @@ test('vendors ignore team filters without resetting the selection elsewhere',()=
  ui.go(9);assert.equal(team.parentElement.hidden,false);assert.equal(team.value,'CSR');
  ui.openEditor('finance');assert.ok(d.querySelector('#fields [name=team]'));
 });
+
+test('Calendar + uses tapped date and saves directly without a meeting',async()=>{
+ const {ui,d,set,saved}=setup();ui.go(1);assert.ok(d.querySelector('#add').hidden);
+ let sent;ui.calendarDate=new Date(2026,11,15);
+ Object.assign(ui.calendar,{token:'test',calendar:'work',calendars:[{id:'work'}],events:[],async createEvent(e){sent=e;},async refresh(){}});
+ ui.go(1);d.querySelector('[data-date="2026-12-19"]').click();
+ assert.equal(d.querySelector('#add').hidden,false);d.querySelector('#add').click();
+ assert.equal(d.querySelector('[name=start]').value,'2026-12-19T09:00');
+ set('title','Appointment');set('reminder','10');await ui.saveEditor();
+ assert.equal(sent.title,'Appointment');assert.equal(sent.calendarId,'work');assert.equal(sent.reminder,'10');assert.equal(saved.length,0);assert.equal(ui.dialog.open,false);
+});
