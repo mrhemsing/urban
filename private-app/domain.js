@@ -72,5 +72,5 @@ export function meetingEvent(record) {
   if(record.kind!=='meeting'||!record.due) throw new Error('Set the meeting date and time first.');
   const start=new Date(record.due);
   const end=new Date(start.getTime()+60*60*1000);
-  return {summary:record.title,description:record.body,start:{dateTime:start.toISOString()},end:{dateTime:end.toISOString()}};
+  return {summary:record.title,start:{dateTime:start.toISOString()},end:{dateTime:end.toISOString()}};
 }

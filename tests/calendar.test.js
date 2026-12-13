@@ -16,9 +16,16 @@ test('calendar requires explicit owned calendar selection and deduplicates meeti
   const calendar=new WorkCalendar();await calendar.connect({token:'test-only',uid:'owner'});
   assert.equal(calendar.calendars.length,1);assert.equal(calendar.calendar,null);
   await assert.rejects(()=>calendar.select('shared'));await calendar.select('work@example.test');assert.equal(calendar.events.length,1);
-  const record={...blank('meeting'),id:'m1',title:'Review',due:'2027-01-01T10:00'};
+  const record={...blank('meeting'),id:'m1',title:'Review',body:'Confidential discussion',files:[{name:'private.pdf',key:'private-file'}],due:'2027-01-01T10:00'};
   await calendar.exportMeeting(record);await calendar.exportMeeting({...record,title:'Updated review'});
   const posts=calls.filter(c=>c.opts.method==='POST');const patches=calls.filter(c=>c.opts.method==='PATCH');
+  for(const {opts} of [...posts,...patches]){
+    const {id,summary,start,end,...extra}=JSON.parse(opts.body);
+    assert.deepEqual(extra,{});
+    assert.deepEqual(start,{dateTime:new Date(record.due).toISOString()});
+    assert.deepEqual(end,{dateTime:new Date(+new Date(record.due)+3600000).toISOString()});
+    assert.doesNotMatch(opts.body,/Confidential discussion|private.pdf|private-file/);
+  }
   assert.equal(posts.length,2);assert.equal(patches.length,1);assert.equal(JSON.parse(posts[0].opts.body).id,JSON.parse(posts[1].opts.body).id);assert.equal(JSON.parse(patches[0].opts.body).summary,'Updated review');
   calendar.disconnect();assert.equal(calendar.token,null);assert.equal(calendar.events.length,0);
  }finally{globalThis.fetch=originalFetch;}

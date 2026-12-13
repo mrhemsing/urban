@@ -290,7 +290,7 @@ export class WorkspaceUI {
     }
     if(record.kind==='meeting' && this.calendar.calendar && record.status!=='archived'){
       const b=this.button(actions,'Send / update in work calendar',()=>this.run(b,async()=>{await this.calendar.exportMeeting(record);this.message('Meeting saved to the selected work calendar as a 1-hour event.');}));
-      this.el('p','Explicit send only; archiving here does not cancel the Google event.',a,'record-meta');
+      this.el('p','Only the title, date and time are sent. Notes and attachments stay in Urban. Archiving here does not cancel the Google event.',a,'record-meta');
     }
     if(!actions.childElementCount)actions.remove();
     return a;
@@ -587,7 +587,7 @@ export class WorkspaceUI {
     }else this.button(controls,'Disconnect this session',()=>{this.calendar.disconnect();this.render();});
     if(this.calendar.calendar){
       const refresh=this.button(controls,'Refresh events',()=>this.run(refresh,async()=>{await this.calendar.refresh();this.render();}));
-      this.el('p','Events for the displayed date range. Use “Send / update in work calendar” on a meeting to copy it here; changes in Google are shown here but do not rewrite your meeting notes.',a,'muted');
+      this.el('p','Events for the displayed date range. Use “Send / update in work calendar” on a meeting to send only its title, date and time; changes in Google are shown here but do not rewrite your meeting notes.',a,'muted');
       this.renderCalendarGrid();
     }
   }
