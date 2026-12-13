@@ -330,13 +330,12 @@ export class WorkspaceUI {
   openEditor(kind,record=null){
     this.editing=structuredClone(record||blank(kind));this.$('#fields').replaceChildren();this.$('#form-error').textContent='';
     this.$('#editor-heading').textContent=`${record?.id?'Edit':'Add'} ${LABELS[kind].toLowerCase()}`;
-    const title=this.field('title',kind==='staff'?'Full name':kind==='vendor'?'Vendor or rep name':'Title','text',this.editing.title);title.required=true;title.maxLength=160;
+    const title=this.field('title',kind==='staff'?'Full name':kind==='vendor'?'Vendor name':'Title','text',this.editing.title);title.required=true;title.maxLength=160;
+    if(kind==='vendor')this.field('rep','Rep name (optional)','text',this.editing.rep).maxLength=160;
     this.field('team','Team','select',this.editing.team,TEAMS.map(t=>[t,t]));
     this.field('status','Status','select',this.editing.status,['active','later','done','archived'].map(s=>[s,s]));
     if(kind==='vendor'){
-      for(const [key,label,type,max] of [['rep','Rep name','text',160],['services','Products / services','text',300]]){
-        this.field(key,label,type,this.editing[key]).maxLength=max;
-      }
+      this.field('services','Products / services','text',this.editing.services).maxLength=300;
       this.field('returns','Accepts returns?','select',this.editing.returns,returnOptions.map(v=>[v,v]));
       this.field('returnTerms','Return deadlines, conditions & exceptions','textarea',this.editing.returnTerms).maxLength=2000;
     }else if(kind!=='staff'){

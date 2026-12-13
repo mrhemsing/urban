@@ -223,6 +223,9 @@ test('remembering sign-in requires an explicit checkbox choice on a personal dev
 
 test('vendor return policies are visible, editable and searchable without contact fields',async()=>{
  const {ui,d,set,saved}=setup();ui.go(9);d.querySelector('#add').click();
+ assert.deepEqual([...d.querySelectorAll('#fields label')].slice(0,2).map(l=>l.textContent),['Vendor name','Rep name (optional)']);
+ assert.equal(d.querySelectorAll('[name=rep]').length,1);
+ assert.equal(d.querySelector('[name=rep]').required,false);
  assert.equal(d.querySelector('[name=phone],[name=email]'),null);
  assert.equal(d.querySelector('[name=returns]').value,'Not confirmed');
  set('title','Supply Co');set('rep','Rae');set('services','Equipment');set('returns','Conditional');set('returnTerms','Unopened within 30 days');set('body','Minimum order');
@@ -233,5 +236,5 @@ test('vendor return policies are visible, editable and searchable without contac
  for(const q of ['rae','equipment','Supply','conditional','30 days','minimum','missing']){
    search.value=q;search.oninput();assert.equal(d.querySelectorAll('.record-card').length,q==='missing'?0:1);
  }
- ui.openEditor('vendor',saved[0]);assert.equal(d.querySelector('[name=returns]').value,'Conditional');
+ ui.openEditor('vendor',saved[0]);assert.equal(d.querySelector('[name=rep]').value,'Rae');assert.equal(d.querySelector('[name=returns]').value,'Conditional');
 });
