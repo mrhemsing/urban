@@ -111,7 +111,7 @@ test('Meetings plus offers both record types without a separate card',()=>{
 test('navigation order matches section headings',()=>{
  const {d}=setup();
  const tabs=[...d.querySelectorAll('nav button')].slice(4);
- assert.deepEqual(tabs.map(b=>b.textContent),['Training','Staff Directory','Protocols & Library','HR','Vendors & Reps','Financials']);
+ assert.deepEqual(tabs.map(b=>b.textContent),['Training','Staff Directory','Protocols & Library','Vendors & Reps','HR','Financials']);
  for(const b of tabs){b.click();assert.equal(d.querySelector('#heading').textContent,b.textContent);}
 });
 
@@ -166,7 +166,7 @@ test('compact project date shares the tag row and pencil edits the original proj
 
 test('all record types share compact controls and inline dates',()=>{
  const {ui,d}=setup();
- for(const [page,kind] of [[0,'task'],[2,'meeting'],[2,'note'],[3,'project'],[4,'training'],[5,'staff'],[6,'protocol'],[7,'hr'],[9,'finance']]){
+ for(const [page,kind] of [[0,'task'],[2,'meeting'],[2,'note'],[3,'project'],[4,'training'],[5,'staff'],[6,'protocol'],[8,'hr'],[9,'finance']]){
    const due=['staff','note'].includes(kind)?'':kind==='meeting'?'2027-01-01T09:30':'2027-01-01';
    ui.setRecords([{...blank(kind),id:'sample',title:'Sample',due}]);ui.go(page);
    const card=d.querySelector('.record-card');
@@ -179,7 +179,7 @@ test('all record types share compact controls and inline dates',()=>{
 });
 
 test('HR, expenses, meetings and notes have multi-file editors and compact file actions',async()=>{
- for(const [kind,page] of [['hr',7],['finance',9],['meeting',2],['note',2]]){
+ for(const [kind,page] of [['hr',8],['finance',9],['meeting',2],['note',2]]){
    const {ui,d}=setup();
    ui.go(page);ui.openEditor(kind);
    const input=d.querySelector('#record-files');assert.ok(input.multiple);
@@ -222,7 +222,7 @@ test('remembering sign-in requires an explicit checkbox choice on a personal dev
 });
 
 test('vendor return policies are visible, editable and searchable without contact fields',async()=>{
- const {ui,d,set,saved}=setup();ui.go(8);d.querySelector('#add').click();
+ const {ui,d,set,saved}=setup();ui.go(7);d.querySelector('#add').click();
  assert.deepEqual([...d.querySelectorAll('#fields label')].slice(0,2).map(l=>l.textContent),['Vendor name','Rep name (optional)']);
  assert.equal(d.querySelectorAll('[name=rep]').length,1);
  assert.equal(d.querySelector('[name=rep]').required,false);
@@ -244,7 +244,7 @@ test('vendors ignore team filters without resetting the selection elsewhere',()=
  const {ui,d}=setup(),team=d.querySelector('#team');
  team.value='CSR';
  const vendor={...blank('vendor'),title:'Supply',team:'Vets',id:'v',version:1};
- ui.setRecords([vendor]);ui.go(8);
+ ui.setRecords([vendor]);ui.go(7);
  assert.ok(team.parentElement.hidden);
  assert.match(d.querySelector('#content').textContent,/Supply/);
  assert.doesNotMatch(d.querySelector('.record-status').textContent,/Vets/);

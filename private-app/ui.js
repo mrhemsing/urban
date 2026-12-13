@@ -8,8 +8,8 @@ export const SECTIONS = [
   ['Training','training','Track staff progress, competency and retraining dates.'],
   ['Staff Directory','staff','Individual profiles and the records linked to each person.'],
   ['Protocols & Library','protocol','Find printable checklists, forms and procedures.'],
-  ['HR','hr','Private onboarding, review and leave notes.'],
   ['Vendors & Reps','vendor','Check return policies and important vendor notes.'],
+  ['HR','hr','Private onboarding, review and leave notes.'],
   ['Financials','finance','Expenses and financial review notes.']
 ];
 export class WorkspaceUI {
