@@ -124,3 +124,14 @@ article .record-meta{overflow-wrap:anywhere}
 .staff-record-heading h2{margin:0}
 .staff-shortcuts[hidden]{display:none}
 .staff-shortcuts:not([hidden]){margin-top:12px}
+
+article.task-card:not(.wide){padding:10px 13px}
+.project-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:-6px -6px 0 0}
+article.task-card .project-head h2{margin:0;overflow-wrap:anywhere;min-width:0;font-size:15px}
+.project-head button{display:grid;place-items:center;flex:0 0 44px;border:0;background:transparent;padding:0;color:var(--pink)}
+.project-head button:hover{background:var(--blush)}
+.project-head svg{width:18px;height:18px}
+.task-card .record-status{align-items:center;gap:4px;margin:0 0 3px}
+.task-card .task-date{order:1;margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+article.task-card .row{min-height:44px;padding:5px 0;overflow-wrap:anywhere}
+.task-card .row:last-child{border:0;padding-bottom:0}

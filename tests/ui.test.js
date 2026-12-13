@@ -153,3 +153,13 @@ test('calendar refresh keeps week and date; callback wins over a different tab',
  assert.equal(fresh.calendarView,'Week');assert.equal(fresh.calendarDate.getTime(),ui.calendarDate.getTime());
  ui.go(3);fresh.calendar.pending={};fresh.restoreView('owner',storage);assert.equal(fresh.active,1);
 });
+
+test('compact project date shares the tag row and pencil edits the original project',()=>{
+ const {ui,d}=setup();
+ ui.setRecords([{...blank('project'),id:'p',title:'Briefing',due:'2024-01-02',steps:[{text:'List',done:false}]}]);
+ const card=d.querySelector('.task-card');
+ assert.equal(card.querySelector('.record-status time').dateTime,'2024-01-02');
+ assert.ok(card.querySelector('.overdue'));assert.equal(card.querySelector('.actions'),null);
+ card.querySelector('[aria-label="Edit project"]').click();
+ assert.equal(ui.editing.id,'p');
+});

@@ -124,10 +124,20 @@ export class WorkspaceUI {
   renderRecord(record){
     const linked=this.active===0 && record.kind==='project';
     const a=this.card(linked?'Project: '+record.title:record.title);
+    if(this.active===0)a.classList.add('task-card');
+    if(linked){
+      const head=this.el('div','',a,'project-head');
+      head.append(a.querySelector('h2'));
+      const edit=this.button(head,'',()=>this.openEditor('project',record));
+      edit.title='Edit project';edit.setAttribute('aria-label',edit.title);
+      const svg=this.$('#add svg').cloneNode(true);
+      svg.querySelector('path').setAttribute('d','M15 5l4 4M4 20l4-1L21 6a2.83 2.83 0 0 0-4-4L4 15l-1 5z');
+      edit.append(svg);
+    }
     const tags=this.el('div','',a,'record-status');
     this.el('span',record.team,tags,'tag');this.el('span',record.status,tags,record.status==='active'?'tag is-active':'tag');
     if(record.repeat!=='none')this.el('span',`Repeats ${record.repeat}`,tags,'tag');
-    if(record.due){this.el('p',`${record.kind==='meeting'?'Meeting':'Due'}: ${record.due.replace('T',' · ')}`,a,'record-meta');if(record.due.slice(0,10)<dateString(new Date())&&record.status==='active')this.el('span','Overdue',tags,'tag overdue');}
+    if(record.due){if(this.active===0){const due=this.el('time','Due: '+record.due,tags,'task-date');due.dateTime=record.due;}else this.el('p',`${record.kind==='meeting'?'Meeting':'Due'}: ${record.due.replace('T',' · ')}`,a,'record-meta');if(record.due.slice(0,10)<dateString(new Date())&&record.status==='active')this.el('span','Overdue',tags,'tag overdue');}
     if(record.personId){const person=this.records.find(r=>r.id===record.personId&&r.kind==='staff');if(person)this.button(a,`Staff: ${person.title}`,()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff'),person.id));}
     if(record.kind==='finance')this.el('p',record.amount.toFixed(2),a,'metric');
     if(!linked && record.body){const details=this.el('details','',a);this.el('summary',record.kind==='protocol'?'Read protocol':'Read details / notes',details);this.el('p',record.body,details,'body-copy');}
@@ -173,8 +183,8 @@ export class WorkspaceUI {
         input.onchange=()=>this.update({...record,steps:record.steps.map((s,n)=>n===index?{...s,done:input.checked}:s)},input);
       });
     }
+    if(linked)return;
     const actions=this.el('div','',a,'actions');
-    if(linked){this.button(actions,'Edit project',()=>this.openEditor('project',record));return;}
     if(record.kind==='staff')this.button(actions,'Open profile',()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff'),record.id),true);
     this.button(actions,'Edit',()=>this.openEditor(record.kind,record));
     if(record.kind==='task' && record.status==='active'){
