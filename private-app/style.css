@@ -47,7 +47,7 @@ nav button{font-weight:500;color:var(--deep)}
 nav button[aria-pressed=true],.calendar-toolbar button[aria-pressed=true],button.primary{color:var(--deep);background:var(--peach);border-color:var(--peach);box-shadow:none;font-weight:700}
 h1{font-size:clamp(27px,3.35vw,40px)}h2{font-size:19px}h3{font-size:15px}h1,h2,h3{letter-spacing:-.025em;font-weight:700}
 article,.gate,dialog{background:var(--paper);box-shadow:0 2px 8px #47333b08}
-article{background:#f2f2f3;border-color:#dedee1}
+article{background:#e3e1e3;border-color:#d4d0d3}
 .tag,.badge{background:var(--blush);color:var(--deep);font-weight:500}
 .tag:nth-child(2):not(.overdue){background:var(--canvas);color:var(--muted)}
 progress::-webkit-progress-bar{background:var(--line);border-radius:99px}
