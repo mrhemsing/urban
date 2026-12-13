@@ -157,8 +157,13 @@ export class WorkspaceUI {
     const intro=this.card('Individual staff profile',true);this.button(intro,'Back to staff directory',()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff')));
     this.el('p','Staff details and all linked HR, training, meeting and task records.',intro,'muted');
     this.renderRecord(person);
-    const actions=this.card('Add a record for this person',true);
-    ['hr','training','task','meeting','note'].forEach(kind=>this.button(actions,`Add ${LABELS[kind].toLowerCase()}`,()=>this.openEditor(kind,{...blank(kind),personId:person.id,team:person.team})));
+    const actions=this.card('Staff Records',true);
+    const shortcuts=this.el('div','',actions,'staff-shortcuts');
+    for(const [kind,label] of [['hr','HR'],['training','Training'],['task','Task'],['meeting','Meeting'],['note','Note']]){
+      const b=this.button(shortcuts,label,()=>this.openEditor(kind,{...blank(kind),personId:person.id,team:person.team}));
+      b.prepend(this.$('#add svg').cloneNode(true));
+      b.setAttribute('aria-label','Add '+LABELS[kind]);
+    }
     const linked=this.records.filter(r=>r.personId===person.id&&(this.$('#archived').checked||r.status!=='archived'));
     if(!linked.length)this.el('p','No linked records yet. Use the buttons above to add them.',actions,'muted');
     linked.forEach(r=>this.renderRecord(r));

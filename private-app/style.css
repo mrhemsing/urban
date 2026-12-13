@@ -116,3 +116,8 @@ article .record-meta{overflow-wrap:anywhere}
 
 .meeting-picker{width:min(320px,90vw);padding:16px}
 .meeting-picker[open]{display:grid;gap:10px}
+
+.staff-shortcuts{display:flex;flex-wrap:wrap;gap:8px}
+.staff-shortcuts button{display:inline-flex;align-items:center;gap:5px;padding:8px 12px;min-height:44px;background:var(--tint);color:var(--deep);font-size:13px}
+.staff-shortcuts button:hover{background:var(--blush)}
+.staff-shortcuts svg{width:17px;height:17px;color:var(--pink);stroke-width:2.5}

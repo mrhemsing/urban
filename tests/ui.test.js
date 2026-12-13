@@ -114,3 +114,15 @@ test('navigation order matches section headings',()=>{
  assert.deepEqual(tabs.map(b=>b.textContent),['Training','Staff Directory','Protocols & Library','HR','Financials']);
  for(const b of tabs){b.click();assert.equal(d.querySelector('#heading').textContent,b.textContent);}
 });
+
+test('profile plus shortcuts open each form linked to the selected staff member',()=>{
+ const {ui,d}=setup();
+ ui.setRecords([{...blank('staff'),id:'sample',title:'Sample',team:'VA'}]);ui.go(5,'sample');
+ const buttons=[...d.querySelectorAll('.staff-shortcuts button')];
+ assert.deepEqual(buttons.map(b=>b.textContent),['HR','Training','Task','Meeting','Note']);
+ for(const [i,b] of buttons.entries()){
+  assert.ok(b.querySelector('svg'));assert.match(b.getAttribute('aria-label'),/^Add /);
+  b.click();assert.equal(ui.editing.kind,['hr','training','task','meeting','note'][i]);
+  assert.equal(d.querySelector('#field-personId').value,'sample');assert.equal(d.querySelector('#field-team').value,'VA');ui.closeEditor();
+ }
+});
