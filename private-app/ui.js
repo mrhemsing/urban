@@ -205,10 +205,13 @@ export class WorkspaceUI {
       return button;
     };
     icon('Edit '+LABELS[record.kind].toLowerCase(),'M15 5l4 4M4 20l4-1L21 6a2.83 2.83 0 0 0-4-4L4 15l-1 5z',()=>this.openEditor(record.kind,record));
-    if(!linked){
+    {
       const archived=record.status==='archived';
       const archive=icon(archived?'Restore':'Archive',archived?'M4 10a8 8 0 1 1 1 7 M4 4v6h6':'M3 4h18v4H3z M5 8v12h14V8 M10 12h4',
-        ()=>this.update({...record,status:archived?'active':'archived'},archive));
+        ()=>{
+          if(linked&&!this.d.defaultView.confirm('Archive the entire project “'+record.title+'”? This removes it from Today & Tasks. Restore it under Projects & Goals → Show archived.'))return;
+          return this.update({...record,status:archived?'active':'archived'},archive);
+        });
     }
     const tags=this.el('div','',a,'record-status');
     if(record.kind!=='vendor')this.el('span',record.team,tags,'tag');

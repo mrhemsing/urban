@@ -266,3 +266,14 @@ test('Calendar + uses tapped date and saves directly without a meeting',async()=
  set('title','Appointment');set('reminder','10');await ui.saveEditor();
  assert.equal(sent.title,'Appointment');assert.equal(sent.calendarId,'work');assert.equal(sent.reminder,'10');assert.equal(saved.length,0);assert.equal(ui.dialog.open,false);
 });
+
+test('Today confirms before archiving the entire linked project',async()=>{
+ const {ui,d,saved}=setup();
+ ui.setRecords([{...blank('project'),id:'p',title:'Briefing',steps:[{text:'List',done:false}]}]);
+ const icon=d.querySelector('.record-card [aria-label="Archive"]');
+ d.defaultView.confirm=msg=>{assert.match(msg,/entire project/);return false;};
+ await icon.onclick();assert.equal(saved.length,0);
+ d.defaultView.confirm=()=>true;await icon.onclick();
+ assert.equal(saved[0].id,'p');assert.equal(saved[0].status,'archived');
+ assert.equal(d.querySelector('.record-card'),null);
+});
