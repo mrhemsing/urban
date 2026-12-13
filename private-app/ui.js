@@ -18,7 +18,14 @@ export class WorkspaceUI {
     TEAMS.forEach(team=>{const o=this.el('option',team,this.$('#team'));o.value=team;});
     this.$('#team').onchange=()=>{this.personId='';this.render();};
     this.$('#search').oninput=()=>this.render();this.$('#archived').onchange=()=>this.render();
-    this.$('#add').onclick=()=>this.openEditor(SECTIONS[this.active][1]);
+    const picker=this.el('dialog','',this.d.body,'meeting-picker');
+    this.picker=picker;
+    picker.setAttribute('aria-label','Add meeting or note');
+    for(const [kind,label] of [['meeting','Add Meeting'],['note','Add Note']]){
+      this.button(picker,label,()=>{picker.close();this.openEditor(kind);},true);
+    }
+    this.button(picker,'Cancel',()=>picker.close());
+    this.$('#add').onclick=()=>this.active===2?picker.showModal():this.openEditor(SECTIONS[this.active][1]);
     this.$('#cancel').onclick=this.$('#close-editor').onclick=()=>this.closeEditor();
     this.dialog.addEventListener('cancel',e=>{if(this.busy)e.preventDefault();});
     this.$('#edit-form').onsubmit=e=>{e.preventDefault();this.saveEditor();};
@@ -29,13 +36,13 @@ export class WorkspaceUI {
   card(title,wide=false){const a=this.el('article','',this.content,wide?'wide':'');if(title)this.el('h2',title,a);return a;}
   message(text){this.$('#message').textContent=text;}
   setRecords(records){this.records=records;this.render();}
-  clear(forgetCalendar=true){this.session++;this.d.querySelectorAll('.pdf-viewer').forEach(v=>v.close());this.records=[];this.personId='';this.editing=null;if(forgetCalendar)this.calendar.disconnect();else this.calendar.reset?.();this.dialog.close();this.$('#fields').replaceChildren();this.$('#search').value='';this.$('#identity').textContent='';this.content.replaceChildren();this.message('');}
+  clear(forgetCalendar=true){this.session++;if(this.picker.open)this.picker.close();this.d.querySelectorAll('.pdf-viewer').forEach(v=>v.close());this.records=[];this.personId='';this.editing=null;if(forgetCalendar)this.calendar.disconnect();else this.calendar.reset?.();this.dialog.close();this.$('#fields').replaceChildren();this.$('#search').value='';this.$('#identity').textContent='';this.content.replaceChildren();this.message('');}
   go(index,personId=''){this.active=index;this.personId=personId;this.$('#search').value='';this.render();this.$('#heading').focus();}
   render(){
     const [title,kind,description]=SECTIONS[this.active];
     this.content.replaceChildren();this.$('#heading').textContent=title;this.$('#description').textContent=description;
     this.d.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===this.active)));
-    this.$('#add').hidden=!kind;this.$('#add').title=this.$('#add').ariaLabel=`Add ${LABELS[kind]?.toLowerCase()||'record'}`;
+    this.$('#add').hidden=!kind;this.$('#add').title=this.$('#add').ariaLabel=this.active===2?'Add meeting or note':`Add ${LABELS[kind]?.toLowerCase()||'record'}`;
     this.$('#filters').hidden=this.active===1;
     this.$('#description').hidden=this.active===1;
     this.$('#calendar-settings')?.remove();
@@ -56,7 +63,6 @@ export class WorkspaceUI {
       records.push(...projects.filter(r=>r.status==='active' && r.steps.some(s=>!s.done && (r.title.toLowerCase().includes(q)||s.text.toLowerCase().includes(q)))));
     }
     if(this.active===2){records.push(...filtered(this.records,{kind:'note',team:this.$('#team').value,query:this.$('#search').value,archived:this.$('#archived').checked}));
-      const a=this.card('Meeting notes & general notes',true);this.button(a,'Add general note',()=>this.openEditor('note'));
     }
     records.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.title.localeCompare(b.title));
     if(!records.length){const a=this.card('Nothing here yet',true);this.el('p','Add your first record, or adjust the team and search filters.',a,'muted');}

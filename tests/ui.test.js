@@ -92,3 +92,18 @@ test('calendar settings collapse and day selection filters full-width agenda',()
  d.querySelector('.agenda-heading button').click();assert.equal(d.querySelectorAll('.calendar-event').length,2);
  ui.go(0);assert.equal(d.querySelector('#calendar-settings'),null);
 });
+
+test('Meetings plus offers both record types without a separate card',()=>{
+ const {ui,d}=setup();ui.go(2);
+ const picker=d.querySelector('.meeting-picker'),add=d.querySelector('#add');
+ picker.showModal=()=>picker.open=true;picker.close=()=>picker.open=false;
+ assert.doesNotMatch(d.querySelector('#content').textContent,/Add general note/);
+ for(const [label,kind] of [['Add Meeting','meeting'],['Add Note','note'],['Cancel',null]]){
+   add.click();assert.ok(picker.open);
+   [...picker.querySelectorAll('button')].find(b=>b.textContent===label).click();
+   assert.ok(!picker.open);assert.equal(ui.editing?.kind??null,kind);
+   if(kind)assert.equal(!!d.querySelector('#field-due'),kind==='meeting');
+   ui.closeEditor();
+ }
+ ui.go(0);add.click();assert.equal(ui.editing.kind,'task');
+});
