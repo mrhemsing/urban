@@ -42,7 +42,7 @@ test('month/week grids include all-day spans with exclusive end and safe event t
 });
 test('Tasks shows only open active project steps and saves to the original project',async()=>{
  const {ui,d,saved}=setup();
- ui.setRecords(['active','later','archived','done'].map(status=>({...blank('project'),id:status,title:'Training '+status,status,steps:[{text:'Finished',done:true},{text:'Review',done:false}]})));
+ ui.setRecords(['active','later','archived','done'].map(status=>({...blank('project'),team:'Me',id:status,title:'Training '+status,status,steps:[{text:'Finished',done:true},{text:'Review',done:false}]})));
  ui.go(0);const content=d.querySelector('#content');
  assert.equal(content.querySelectorAll('input').length,1);assert.ok(!content.textContent.includes('Finished'));
  d.querySelector('#search').value='review';ui.render();
@@ -66,7 +66,7 @@ test('Library PDFs link to staff training without new checklist fields',async()=
 
 test('single steps have no bar; longer projects count all steps in both views',()=>{
  const {ui,d}=setup();
- const item={...blank('project'),id:'one',title:'Briefing',steps:[{text:'List',done:false}]};
+ const item={...blank('project'),team:'Me',id:'one',title:'Briefing',steps:[{text:'List',done:false}]};
  for(const page of [0,3]){
   ui.go(page);ui.setRecords([item]);
   const card=d.querySelector('#content');
@@ -156,7 +156,7 @@ test('calendar refresh keeps week and date; callback wins over a different tab',
 
 test('compact project date shares the tag row and pencil edits the original project',()=>{
  const {ui,d}=setup();
- ui.setRecords([{...blank('project'),id:'p',title:'Briefing',due:'2024-01-02',steps:[{text:'List',done:false}]}]);
+ ui.setRecords([{...blank('project'),team:'Me',id:'p',title:'Briefing',due:'2024-01-02',steps:[{text:'List',done:false}]}]);
  const card=d.querySelector('.record-card');
  assert.equal(card.querySelector('.record-status time').dateTime,'2024-01-02');
  assert.ok(card.querySelector('.overdue'));assert.equal(card.querySelector('.actions'),null);
@@ -168,7 +168,7 @@ test('all record types share compact controls and inline dates',()=>{
  const {ui,d}=setup();
  for(const [page,kind] of [[0,'task'],[2,'meeting'],[2,'note'],[3,'project'],[4,'training'],[5,'staff'],[6,'protocol'],[8,'hr'],[9,'finance']]){
    const due=['staff','note'].includes(kind)?'':kind==='meeting'?'2027-01-01T09:30':'2027-01-01';
-   ui.setRecords([{...blank(kind),id:'sample',title:'Sample',due}]);ui.go(page);
+   ui.setRecords([{...blank(kind),team:'Me',id:'sample',title:'Sample',due}]);ui.go(page);
    const card=d.querySelector('.record-card');
    assert.equal(card.querySelectorAll('.record-head button svg').length,2);
    assert.ok(card.querySelector('[aria-label="Archive"]'));
@@ -269,7 +269,7 @@ test('Calendar + uses tapped date and saves directly without a meeting',async()=
 
 test('Today confirms before archiving the entire linked project',async()=>{
  const {ui,d,saved}=setup();
- ui.setRecords([{...blank('project'),id:'p',title:'Briefing',steps:[{text:'List',done:false}]}]);
+ ui.setRecords([{...blank('project'),team:'Me',id:'p',title:'Briefing',steps:[{text:'List',done:false}]}]);
  const icon=d.querySelector('.record-card [aria-label="Archive"]');
  d.defaultView.confirm=msg=>{assert.match(msg,/entire project/);return false;};
  await icon.onclick();assert.equal(saved.length,0);
@@ -282,6 +282,7 @@ test('add and rename a team without losing a biweekly task draft or existing ass
  const {ui,d,set,saved}=setup();
  const proto=d.defaultView.HTMLDialogElement.prototype;
  proto.showModal=function(){this.open=true};proto.close=function(){this.remove()};
+ d.querySelector('#team').value='All teams';
  ui.store.saveTeams=async()=>{};
  ui.setTeams({labels:{},version:0});ui.openEditor('task');set('title','Payroll');set('repeat','biweekly');set('due','2027-01-01');
  assert.ok(d.querySelector('#field-team option[value=Me]'));
@@ -296,4 +297,15 @@ test('add and rename a team without losing a biweekly task draft or existing ass
  ui.openEditor('task',saved[0]);await manage(id,'Admin');
  assert.equal(d.querySelector('#field-team').value,id);assert.match(d.querySelector('.record-card').textContent,/Admin/);
  assert.equal(d.querySelector('#field-title').value,'Payroll');
+});
+
+test('Today and new tasks default to Me without changing existing assignments or staff visibility',()=>{
+ const {ui,d}=setup(),team=d.querySelector('#team');
+ const shared={...blank('task'),id:'t',title:'Shared'};
+ ui.setRecords([shared,{...shared,id:'m',title:'Mine',team:'Me'}]);
+ assert.equal(team.value,'Me');assert.doesNotMatch(d.querySelector('#content').textContent,/Shared/);
+ team.value='All teams';team.onchange();assert.match(d.querySelector('#content').textContent,/Shared/);
+ ui.openEditor('task',shared);assert.equal(d.querySelector('#field-team').value,'All teams');ui.closeEditor();
+ ui.openEditor('task');assert.equal(d.querySelector('#field-team').value,'Me');ui.closeEditor();
+ ui.go(5);ui.go(0);assert.equal(team.value,'Me');ui.go(5);assert.equal(team.value,'All teams');
 });

@@ -17,7 +17,7 @@ export class WorkspaceUI {
     this.d=document;this.store=store;this.calendar=calendar;this.records=[];this.active=0;this.personId='';this.editing=null;this.busy=false;this.session=0;
     this.content=this.$('#content');this.dialog=this.$('#editor');
     SECTIONS.forEach(([title],i)=>this.button(this.$('nav'),title,()=>this.go(i)));
-    this.teamLabels=new Map(TEAMS.map(t=>[t,t]));this.fillTeams(this.$('#team'));
+    this.teamLabels=new Map(TEAMS.map(t=>[t,t]));this.fillTeams(this.$('#team'),'Me');
     this.$('#team').onchange=()=>{this.personId='';this.render();};
     this.$('#search').oninput=()=>this.render();this.$('#archived').onchange=()=>this.render();
     const picker=this.el('dialog','',this.d.body,'meeting-picker');
@@ -52,6 +52,7 @@ export class WorkspaceUI {
         }
       }
     }catch{}
+    if(this.active!==0)this.$('#team').value='All teams';
     if(this.calendar.pending){this.active=1;this.pendingProfile='';}
   }
   rememberView(){
@@ -72,11 +73,15 @@ export class WorkspaceUI {
   }
   clear(forgetCalendar=true){
     if(forgetCalendar){try{this.viewStore?.removeItem('urban-view');}catch{}}
-    this.$('.teams-editor')?.remove();this.setTeams(null,false);this.$('#team').value='All teams';
+    this.$('.teams-editor')?.remove();this.setTeams(null,false);this.$('#team').value='Me';
     this.projectOrder=null;this.d.querySelector('.priority-editor')?.remove();
     this.viewOwner=null;this.pendingProfile='';this.active=0;this.calendarDate=null;this.calendarView=null;
     this.session++;if(this.picker.open)this.picker.close();this.d.querySelectorAll('.pdf-viewer').forEach(v=>v.close());this.records=[];this.personId='';this.editing=null;if(forgetCalendar)this.calendar.disconnect();else this.calendar.reset?.();this.dialog.close();this.$('#fields').replaceChildren();this.$('#search').value='';this.$('#identity').textContent='';this.content.replaceChildren();this.message('');}
-  go(index,personId=''){this.pendingProfile='';this.active=index;this.personId=personId;this.$('#search').value='';this.render();this.$('#heading').focus();}
+  go(index,personId=''){
+    const team=this.$('#team');
+    if(index===0&&this.active!==0)team.value='Me';
+    else if(index!==0&&this.active===0&&team.value==='Me')team.value='All teams';
+    this.pendingProfile='';this.active=index;this.personId=personId;this.$('#search').value='';this.render();this.$('#heading').focus();}
   render(){
     this.rememberView();
     const [title,kind,description]=SECTIONS[this.active];
@@ -404,7 +409,9 @@ export class WorkspaceUI {
     this.dialog.showModal();title.focus();
   }
   openEditor(kind,record=null){
-    this.editing=structuredClone(record||blank(kind));this.$('#fields').replaceChildren();this.$('#form-error').textContent='';
+    this.editing=structuredClone(record||blank(kind));
+    if(!record&&kind==='task')this.editing.team='Me';
+    this.$('#fields').replaceChildren();this.$('#form-error').textContent='';
     this.$('#editor-heading').textContent=`${record?.id?'Edit':'Add'} ${LABELS[kind].toLowerCase()}`;
     const title=this.field('title',kind==='staff'?'Full name':kind==='vendor'?'Vendor name':'Title','text',this.editing.title);title.required=true;title.maxLength=160;
     if(kind==='vendor')this.field('rep','Rep name (optional)','text',this.editing.rep).maxLength=160;
