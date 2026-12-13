@@ -239,3 +239,19 @@ test('vendor return policies are visible, editable and searchable without contac
  }
  ui.openEditor('vendor',saved[0]);assert.equal(d.querySelector('[name=rep]').value,'Rae');assert.equal(d.querySelector('[name=returns]').value,'Conditional');
 });
+
+test('vendors ignore team filters without resetting the selection elsewhere',()=>{
+ const {ui,d}=setup(),team=d.querySelector('#team');
+ team.value='CSR';
+ const vendor={...blank('vendor'),title:'Supply',team:'Vets',id:'v',version:1};
+ ui.setRecords([vendor]);ui.go(8);
+ assert.ok(team.parentElement.hidden);
+ assert.match(d.querySelector('#content').textContent,/Supply/);
+ assert.doesNotMatch(d.querySelector('.record-status').textContent,/Vets/);
+ for(const record of [null,vendor]){
+   ui.openEditor('vendor',record);
+   assert.equal(d.querySelector('#fields [name=team]'),null);ui.closeEditor();
+ }
+ ui.go(9);assert.equal(team.parentElement.hidden,false);assert.equal(team.value,'CSR');
+ ui.openEditor('finance');assert.ok(d.querySelector('#fields [name=team]'));
+});

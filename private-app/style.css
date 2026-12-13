@@ -157,3 +157,5 @@ article.record-card .row{min-height:44px;padding:5px 0;overflow-wrap:anywhere}
 .priority-editor li button:disabled{opacity:.35;cursor:default}
 .priority-editor .actions{justify-content:flex-end}
 @media(max-width:550px){.filters:has(#reorder) label:last-of-type{grid-column:1;align-self:center}.filters #reorder{grid-column:2}}
+
+.filters label[hidden] + label:has(#search){grid-column:1/-1}

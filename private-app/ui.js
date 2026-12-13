@@ -88,7 +88,8 @@ export class WorkspaceUI {
     this.$('#reorder')?.remove();
     if(this.active===1){this.renderCalendar();return;}
     if(this.personId && kind==='staff'){this.renderPerson();return;}
-    let records=filtered(this.records,{kind,team:this.$('#team').value,query:this.$('#search').value,archived:this.$('#archived').checked});
+    this.$('#team').parentElement.hidden=kind==='vendor';
+    let records=filtered(this.records,{kind,team:kind==='vendor'?'All teams':this.$('#team').value,query:this.$('#search').value,archived:this.$('#archived').checked});
     if(kind==='protocol'){
       const bar=this.card('Document type',true);
       const select=this.el('select','',bar);select.setAttribute('aria-label','Document type');
@@ -116,7 +117,7 @@ export class WorkspaceUI {
       }
     }
     if(kind==='vendor') records.sort((a,b)=>a.title.localeCompare(b.title)||a.rep.localeCompare(b.rep));
-    if(!records.length){const a=this.card('Nothing here yet',true);this.el('p','Add your first record, or adjust the team and search filters.',a,'muted');}
+    if(!records.length){const a=this.card('Nothing here yet',true);this.el('p',kind==='vendor'?'Add a vendor or try a different search.':'Add your first record, or adjust the team and search filters.',a,'muted');}
     if(kind==='finance' && records.length){const a=this.card('Total shown expenses',true);this.el('p',new Intl.NumberFormat(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}).format(records.filter(r=>r.status!=='archived').reduce((total,r)=>total+r.amount,0)),a,'metric');this.el('p','Amounts use your clinic’s currency. This is an expense log, not a bank connection or accounting system.',a,'muted');}
     records.forEach(r=>this.renderRecord(r));
   }
@@ -210,7 +211,8 @@ export class WorkspaceUI {
         ()=>this.update({...record,status:archived?'active':'archived'},archive));
     }
     const tags=this.el('div','',a,'record-status');
-    this.el('span',record.team,tags,'tag');this.el('span',record.status,tags,record.status==='active'?'tag is-active':'tag');
+    if(record.kind!=='vendor')this.el('span',record.team,tags,'tag');
+    this.el('span',record.status,tags,record.status==='active'?'tag is-active':'tag');
     if(record.repeat!=='none')this.el('span',`Repeats ${record.repeat}`,tags,'tag');
     if(record.due){
       const prefix=record.kind==='meeting'?'Meeting: ':'Due: ';
@@ -332,7 +334,7 @@ export class WorkspaceUI {
     this.$('#editor-heading').textContent=`${record?.id?'Edit':'Add'} ${LABELS[kind].toLowerCase()}`;
     const title=this.field('title',kind==='staff'?'Full name':kind==='vendor'?'Vendor name':'Title','text',this.editing.title);title.required=true;title.maxLength=160;
     if(kind==='vendor')this.field('rep','Rep name (optional)','text',this.editing.rep).maxLength=160;
-    this.field('team','Team','select',this.editing.team,TEAMS.map(t=>[t,t]));
+    if(kind!=='vendor')this.field('team','Team','select',this.editing.team,TEAMS.map(t=>[t,t]));
     this.field('status','Status','select',this.editing.status,['active','later','done','archived'].map(s=>[s,s]));
     if(kind==='vendor'){
       this.field('services','Products / services','text',this.editing.services).maxLength=300;
