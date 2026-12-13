@@ -18,14 +18,19 @@ async function main(){
       const {callback,authorize}=await import('./link.js');
       calendar.pending=callback();
       calendar.authorize=authorize;
-      if(calendar.pending)ui.active=1;
+
     }
     $('#login').onclick=async()=>{try{$('#login').disabled=true;await store.login();}catch(error){ui.message(error.code==='auth/popup-closed-by-user'?'Sign-in cancelled.':error.code==='auth/popup-blocked'?'Allow the Google sign-in popup, then try again.':'Google sign-in could not finish. Check the account and app setup, then try again.');}finally{$('#login').disabled=false;}};
     $('#logout').onclick=async()=>{ui.clear();$('#app').hidden=true;try{await store.logout();}catch{ui.message('Sign-out did not finish. Close this tab and sign out of Google on shared devices.');}};
     store.observe(state=>{
       const allowed=state.state==='signed-in';
       if(!allowed)ui.clear(state.state!=='checking');
-      if(allowed)ui.restoreCalendar(state.uid);
+      if(allowed){
+        ui.restoreView(state.uid,window.sessionStorage);
+        ui.restoreCalendar(state.uid);
+      }else if(state.state!=='checking'){
+        window.sessionStorage.removeItem('urban-view');
+      }
       $('#app').hidden=!allowed;$('#gate').hidden=allowed;$('#logout').hidden=state.state==='signed-out';$('#login').hidden=state.state==='checking'||allowed;
       $('#identity').textContent=allowed?'Linda':'';
       $('#gate-text').textContent=state.state==='checking'?'Checking access…':state.state==='denied'?'This account is not approved, or the private database setup is incomplete. Ask the app owner to verify access.':'Sign in using your dedicated Urban Google account. Your personal and shared accounts are not connected.';

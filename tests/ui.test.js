@@ -129,3 +129,27 @@ test('profile plus shortcuts open each form linked to the selected staff member'
   assert.equal(d.querySelector('#field-personId').value,'sample');assert.equal(d.querySelector('#field-team').value,'VA');ui.closeEditor();
  }
 });
+
+test('refresh restores each tab and waits for profile data; sign-out clears the view',()=>{
+ const {ui,d}=setup(),storage=d.defaultView.sessionStorage;
+ ui.restoreView('owner',storage);
+ for(let index=0;index<9;index++){
+   ui.go(index);
+   const fresh=setup().ui;fresh.clear(false);fresh.restoreView('owner',storage);
+   assert.equal(fresh.active,index);
+ }
+ const staff={...blank('staff'),id:'s1',title:'Private Name'};
+ ui.setRecords([staff]);ui.go(5,'s1');
+ assert.ok(!storage.getItem('urban-view').includes(staff.title));
+ const fresh=setup().ui;fresh.restoreView('owner',storage);fresh.render();fresh.setRecords([staff]);
+ assert.equal(fresh.personId,'s1');
+ const other=setup().ui;other.restoreView('someoneElse',storage);assert.equal(other.active,0);
+ fresh.clear();assert.equal(storage.getItem('urban-view'),null);
+});
+test('calendar refresh keeps week and date; callback wins over a different tab',()=>{
+ const {ui,d}=setup(),storage=d.defaultView.sessionStorage;
+ ui.restoreView('owner',storage);ui.calendarView='Week';ui.calendarDate=new Date(2027,2,10);ui.go(1);
+ const fresh=setup().ui;fresh.restoreView('owner',storage);
+ assert.equal(fresh.calendarView,'Week');assert.equal(fresh.calendarDate.getTime(),ui.calendarDate.getTime());
+ ui.go(3);fresh.calendar.pending={};fresh.restoreView('owner',storage);assert.equal(fresh.active,1);
+});

@@ -35,10 +35,46 @@ export class WorkspaceUI {
   button(parent,label,handler,primary=false){const b=this.el('button',label,parent,primary?'primary':'');b.type='button';b.onclick=handler;return b;}
   card(title,wide=false){const a=this.el('article','',this.content,wide?'wide':'');if(title)this.el('h2',title,a);return a;}
   message(text){this.$('#message').textContent=text;}
-  setRecords(records){this.records=records;this.render();}
-  clear(forgetCalendar=true){this.session++;if(this.picker.open)this.picker.close();this.d.querySelectorAll('.pdf-viewer').forEach(v=>v.close());this.records=[];this.personId='';this.editing=null;if(forgetCalendar)this.calendar.disconnect();else this.calendar.reset?.();this.dialog.close();this.$('#fields').replaceChildren();this.$('#search').value='';this.$('#identity').textContent='';this.content.replaceChildren();this.message('');}
-  go(index,personId=''){this.active=index;this.personId=personId;this.$('#search').value='';this.render();this.$('#heading').focus();}
+  restoreView(uid,storage){
+    this.viewStore=storage;
+    this.viewOwner=uid;
+    try{
+      const saved=JSON.parse(storage.getItem('urban-view'));
+      if(saved?.uid===uid){
+        const index=SECTIONS.findIndex(([,kind])=>(kind||'calendar')===saved.section);
+        this.active=index<0?0:index;
+        if(saved.section==='staff'&&typeof saved.profile==='string')this.pendingProfile=saved.profile;
+        if(saved.section==='calendar'&&Number.isFinite(saved.date)&&Number.isFinite(new Date(saved.date).getTime())){
+          this.calendarDate=new Date(saved.date);
+          this.calendarView=saved.mode==='Week'?'Week':'Month';
+        }
+      }
+    }catch{}
+    if(this.calendar.pending){this.active=1;this.pendingProfile='';}
+  }
+  rememberView(){
+    if(!this.viewOwner)return;
+    const section=SECTIONS[this.active][1]||'calendar';
+    const data={uid:this.viewOwner,section};
+    if(section==='staff')data.profile=this.personId||this.pendingProfile||'';
+    if(section==='calendar'){data.mode=this.calendarView;data.date=this.calendarDate?.getTime();}
+    try{this.viewStore.setItem('urban-view',JSON.stringify(data));}catch{}
+  }
+  setRecords(records){
+    this.records=records;
+    if(this.pendingProfile){
+      if(records.some(r=>r.kind==='staff'&&r.id===this.pendingProfile))this.personId=this.pendingProfile;
+      this.pendingProfile='';
+    }
+    this.render();
+  }
+  clear(forgetCalendar=true){
+    if(forgetCalendar){try{this.viewStore?.removeItem('urban-view');}catch{}}
+    this.viewOwner=null;this.pendingProfile='';this.active=0;this.calendarDate=null;this.calendarView=null;
+    this.session++;if(this.picker.open)this.picker.close();this.d.querySelectorAll('.pdf-viewer').forEach(v=>v.close());this.records=[];this.personId='';this.editing=null;if(forgetCalendar)this.calendar.disconnect();else this.calendar.reset?.();this.dialog.close();this.$('#fields').replaceChildren();this.$('#search').value='';this.$('#identity').textContent='';this.content.replaceChildren();this.message('');}
+  go(index,personId=''){this.pendingProfile='';this.active=index;this.personId=personId;this.$('#search').value='';this.render();this.$('#heading').focus();}
   render(){
+    this.rememberView();
     const [title,kind,description]=SECTIONS[this.active];
     this.content.replaceChildren();this.$('#heading').textContent=title;this.$('#description').textContent=description;
     this.d.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===this.active)));
