@@ -157,15 +157,30 @@ export class WorkspaceUI {
     const intro=this.card('Individual staff profile',true);this.button(intro,'Back to staff directory',()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff')));
     this.el('p','Staff details and all linked HR, training, meeting and task records.',intro,'muted');
     this.renderRecord(person);
-    const actions=this.card('Staff Records',true);
+    this.$('#add').hidden=true;
+    const actions=this.card('',true);
+    const heading=this.el('div','',actions,'staff-record-heading');
+    this.el('h2','Staff Records',heading);
+    const toggle=this.button(heading,'',()=>expand(shortcuts.hidden),true);
+    toggle.classList.add('icon');
+    toggle.setAttribute('aria-label','Add staff record');
+    toggle.setAttribute('aria-controls','staff-choices');
+    toggle.append(this.$('#add svg').cloneNode(true));
     const shortcuts=this.el('div','',actions,'staff-shortcuts');
+    shortcuts.id='staff-choices';
+    const expand=open=>{
+      shortcuts.hidden=!open;
+      toggle.setAttribute('aria-expanded',String(open));
+    };
+    expand(false);
+    shortcuts.onkeydown=e=>{if(e.key==='Escape'){expand(false);toggle.focus();}};
     for(const [kind,label] of [['hr','HR'],['training','Training'],['task','Task'],['meeting','Meeting'],['note','Note']]){
-      const b=this.button(shortcuts,label,()=>this.openEditor(kind,{...blank(kind),personId:person.id,team:person.team}));
-      b.prepend(this.$('#add svg').cloneNode(true));
+      const b=this.button(shortcuts,label,()=>{expand(false);toggle.focus();this.openEditor(kind,{...blank(kind),personId:person.id,team:person.team});});
+
       b.setAttribute('aria-label','Add '+LABELS[kind]);
     }
     const linked=this.records.filter(r=>r.personId===person.id&&(this.$('#archived').checked||r.status!=='archived'));
-    if(!linked.length)this.el('p','No linked records yet. Use the buttons above to add them.',actions,'muted');
+    if(!linked.length)this.el('p','No linked records yet. Tap + to add one.',actions,'muted');
     linked.forEach(r=>this.renderRecord(r));
   }
   field(name,label,type,value,choices){

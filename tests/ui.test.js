@@ -118,10 +118,13 @@ test('navigation order matches section headings',()=>{
 test('profile plus shortcuts open each form linked to the selected staff member',()=>{
  const {ui,d}=setup();
  ui.setRecords([{...blank('staff'),id:'sample',title:'Sample',team:'VA'}]);ui.go(5,'sample');
+ const toggle=d.querySelector('.staff-record-heading button'),choices=d.querySelector('#staff-choices');
+ assert.ok(toggle.querySelector('svg'));assert.ok(choices.hidden);assert.ok(d.querySelector('#add').hidden);
+ toggle.click();assert.ok(!choices.hidden);toggle.click();assert.ok(choices.hidden);
  const buttons=[...d.querySelectorAll('.staff-shortcuts button')];
  assert.deepEqual(buttons.map(b=>b.textContent),['HR','Training','Task','Meeting','Note']);
  for(const [i,b] of buttons.entries()){
-  assert.ok(b.querySelector('svg'));assert.match(b.getAttribute('aria-label'),/^Add /);
+  assert.ok(choices.hidden);toggle.click();assert.ok(!choices.hidden);assert.match(b.getAttribute('aria-label'),/^Add /);
   b.click();assert.equal(ui.editing.kind,['hr','training','task','meeting','note'][i]);
   assert.equal(d.querySelector('#field-personId').value,'sample');assert.equal(d.querySelector('#field-team').value,'VA');ui.closeEditor();
  }

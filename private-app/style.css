@@ -120,4 +120,7 @@ article .record-meta{overflow-wrap:anywhere}
 .staff-shortcuts{display:flex;flex-wrap:wrap;gap:8px}
 .staff-shortcuts button{display:inline-flex;align-items:center;gap:5px;padding:8px 12px;min-height:44px;background:var(--tint);color:var(--deep);font-size:13px}
 .staff-shortcuts button:hover{background:var(--blush)}
-.staff-shortcuts svg{width:17px;height:17px;color:var(--pink);stroke-width:2.5}
+.staff-record-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.staff-record-heading h2{margin:0}
+.staff-shortcuts[hidden]{display:none}
+.staff-shortcuts:not([hidden]){margin-top:12px}
