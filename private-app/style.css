@@ -7,7 +7,7 @@
 
 /* Compact workspace chrome, with full-size touch targets. */
 header{min-height:0;height:46px;padding:0 clamp(14px,3vw,30px) 0 clamp(16px,3vw,30px)}
-header .brand{font-size:17px;letter-spacing:.12em;color:var(--pink)}
+header .brand{font-size:16px;letter-spacing:.12em;color:var(--pink)}
 .account{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:600}
 button.icon{display:inline-grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;border-radius:50%}
 button.icon[hidden]{display:none}
@@ -17,7 +17,7 @@ button.icon.primary:hover{background:#94264f}
 .shell{min-height:calc(100vh - 46px)}
 main{padding:clamp(16px,2.5vw,32px)}
 main>.section-head,dialog .section-head{flex-direction:row;align-items:center;gap:12px;margin-bottom:16px}
-.section-head h2{font-size:clamp(20px,2vw,24px)}
+.section-head h2{font-size:clamp(19px,1.9vw,23px)}
 .filters{margin-bottom:16px;gap:12px}
 @media(max-width:900px){
   aside{min-width:0;padding:6px 10px}
@@ -45,7 +45,7 @@ header .brand{color:var(--peach);font-weight:700;letter-spacing:.11em}
 aside{background:var(--blush)}
 nav button{font-weight:500;color:var(--deep)}
 nav button[aria-pressed=true],.calendar-toolbar button[aria-pressed=true],button.primary{color:var(--deep);background:var(--peach);border-color:var(--peach);box-shadow:none;font-weight:700}
-h1,h2,h3{letter-spacing:-.025em;font-weight:700}
+h1{font-size:clamp(27px,3.35vw,40px)}h2{font-size:19px}h3{font-size:15px}h1,h2,h3{letter-spacing:-.025em;font-weight:700}
 article,.gate,dialog{background:var(--paper);box-shadow:0 2px 8px #47333b08}
 article.checklist-card,article:has(select[aria-label="Document type"]){background:var(--tint);border-color:#efcfce}
 .tag,.badge{background:var(--blush);color:var(--deep);font-weight:500}
@@ -59,7 +59,7 @@ progress::-moz-progress-bar{background:var(--peach);border-radius:99px}
 .filters select,.filters input[type=search],article select,#fields select,#fields input,#fields textarea{background:var(--paper);color:var(--ink);border-color:#d6cbcf}
 input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 article select[aria-label="Document type"]{width:100%;margin:0}
-article:has(select[aria-label="Document type"]) h2{color:var(--deep);font-size:16px;margin:0 0 10px}
+article:has(select[aria-label="Document type"]) h2{color:var(--deep);font-size:15px;margin:0 0 10px}
 :is(button,select,input,textarea,summary,a):focus-visible{outline:2px solid var(--focus);outline-offset:2px;box-shadow:0 0 0 4px var(--blush)}
 .message{background:var(--blush);color:var(--deep);border-color:#efcfce}
 input[type=checkbox]{accent-color:var(--pink)}
@@ -68,7 +68,7 @@ input[type=checkbox]{accent-color:var(--pink)}
 .filters{gap:6px 10px;margin-bottom:10px}
 .grid{gap:12px;align-items:start}
 article:not(.wide){padding:14px 16px;border-radius:14px}
-article:not(.wide) h2{font-size:17px;line-height:1.35;margin:0 0 7px}
+article:not(.wide) h2{font-size:16px;line-height:1.35;margin:0 0 7px}
 .record-status{gap:6px;margin-bottom:8px}
 .record-status .tag{padding:3px 8px;font-size:11px}
 article progress{appearance:none;display:block;width:100%;height:7px;border:0;border-radius:99px;overflow:hidden;background:var(--line);margin:4px 0 8px}
@@ -86,7 +86,7 @@ article .record-meta{overflow-wrap:anywhere}
 .calendar-controls label{min-width:0;max-width:100%}
 .calendar-panel{padding:clamp(12px,3vw,24px);min-width:0}
 .calendar-toolbar{display:grid;grid-template-columns:1fr auto;gap:10px;margin:0 0 12px}
-.calendar-toolbar h2{grid-column:1/-1;order:-1;font-size:20px}
+.calendar-toolbar h2{grid-column:1/-1;order:-1;font-size:19px}
 .calendar-travel,.calendar-modes{display:flex;align-items:center;gap:3px}
 .calendar-toolbar button{min-height:38px;padding:6px 10px;font-size:13px}
 .calendar-toolbar .cal-Previous,.calendar-toolbar .cal-Next{font-size:0;width:36px;padding:0}
@@ -104,7 +104,7 @@ article .record-meta{overflow-wrap:anywhere}
 .event-dots i{background:var(--pink);width:5px;height:5px;border-radius:50%}
 .calendar-agenda{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 .agenda-heading{display:flex;align-items:center;justify-content:space-between}
-.agenda-heading h3{margin:0;font-size:16px}
+.agenda-heading h3{margin:0}
 .agenda-heading button{font-size:12px;padding:4px 10px;min-height:36px}
 .agenda-date{margin:12px 0 5px;font-size:12px;color:var(--muted)}
 .calendar-agenda .calendar-event{background:var(--tint);border-left:4px solid var(--peach);border-radius:9px;padding:0 10px}
