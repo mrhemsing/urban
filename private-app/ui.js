@@ -9,8 +9,8 @@ export const SECTIONS = [
   ['Staff Directory','staff','Individual profiles and the records linked to each person.'],
   ['Protocols & Library','protocol','Find printable checklists, forms and procedures.'],
   ['HR','hr','Private onboarding, review and leave notes.'],
-  ['Financials','finance','Expenses and financial review notes.'],
-  ['Vendors & Reps','vendor','Check return policies and important vendor notes.']
+  ['Vendors & Reps','vendor','Check return policies and important vendor notes.'],
+  ['Financials','finance','Expenses and financial review notes.']
 ];
 export class WorkspaceUI {
   constructor(document,store,calendar){
@@ -117,7 +117,7 @@ export class WorkspaceUI {
     }
     if(kind==='vendor') records.sort((a,b)=>a.title.localeCompare(b.title)||a.rep.localeCompare(b.rep));
     if(!records.length){const a=this.card('Nothing here yet',true);this.el('p','Add your first record, or adjust the team and search filters.',a,'muted');}
-    if(this.active===8 && records.length){const a=this.card('Total shown expenses',true);this.el('p',new Intl.NumberFormat(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}).format(records.filter(r=>r.status!=='archived').reduce((total,r)=>total+r.amount,0)),a,'metric');this.el('p','Amounts use your clinic’s currency. This is an expense log, not a bank connection or accounting system.',a,'muted');}
+    if(kind==='finance' && records.length){const a=this.card('Total shown expenses',true);this.el('p',new Intl.NumberFormat(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}).format(records.filter(r=>r.status!=='archived').reduce((total,r)=>total+r.amount,0)),a,'metric');this.el('p','Amounts use your clinic’s currency. This is an expense log, not a bank connection or accounting system.',a,'muted');}
     records.forEach(r=>this.renderRecord(r));
   }
   reorderProjects(visible,ranks){
