@@ -14,22 +14,22 @@ function setup(){
  return {d,ui,saved,set,fail(){fail=true;}};
 }
 test('create staff and task, edit persistently through store contract, and linked profile',async()=>{
- const {d,ui,saved,set}=setup();ui.go(4);ui.openEditor('staff');set('title','Alex Test');set('team','CSR');set('body','Role and contact');await ui.saveEditor();assert.equal(saved[0].kind,'staff');assert.equal(d.querySelector('dialog').open,false);
- ui.go(0);ui.openEditor('task');set('title','Follow up');set('personId','id0');set('due','2027-01-01');set('repeat','weekly');await ui.saveEditor();assert.equal(saved[1].personId,'id0');ui.go(4,'id0');assert.match(d.querySelector('#content').textContent,/Follow up/);
+ const {d,ui,saved,set}=setup();ui.go(5);ui.openEditor('staff');set('title','Alex Test');set('team','CSR');set('body','Role and contact');await ui.saveEditor();assert.equal(saved[0].kind,'staff');assert.equal(d.querySelector('dialog').open,false);
+ ui.go(0);ui.openEditor('task');set('title','Follow up');set('personId','id0');set('due','2027-01-01');set('repeat','weekly');await ui.saveEditor();assert.equal(saved[1].personId,'id0');ui.go(5,'id0');assert.match(d.querySelector('#content').textContent,/Follow up/);
  ui.openEditor('staff',saved[0]);set('body','Updated role');await ui.saveEditor();assert.equal(saved[2].body,'Updated role');assert.equal(saved[2].version,2);
 });
 test('save failures keep editor open and preserve unsaved work',async()=>{
  const {d,ui,set,fail}=setup();ui.openEditor('hr');set('title','Review draft');set('body','Do not lose this');fail();await ui.saveEditor();assert.equal(d.querySelector('dialog').open,true);assert.equal(d.querySelector('[name=body]').value,'Do not lose this');assert.match(d.querySelector('#form-error').textContent,/Conflict/);assert.equal(d.querySelector('#save').disabled,false);
 });
 test('renders hostile record text without HTML interpretation and clears sensitive editor on signout',()=>{
- const {d,ui}=setup();const r={...blank('staff'),id:'a',title:'<img src=x onerror=alert(1)>',body:'<script>test</script>',version:1};ui.setRecords([r]);ui.go(4);assert.equal(d.querySelectorAll('#content img,#content script').length,0);ui.openEditor('staff',r);ui.clear();assert.equal(d.querySelector('#fields').children.length,0);assert.equal(d.querySelector('#content').children.length,0);assert.equal(ui.records.length,0);assert.equal(d.querySelector('dialog').open,false);
+ const {d,ui}=setup();const r={...blank('staff'),id:'a',title:'<img src=x onerror=alert(1)>',body:'<script>test</script>',version:1};ui.setRecords([r]);ui.go(5);assert.equal(d.querySelectorAll('#content img,#content script').length,0);ui.openEditor('staff',r);ui.clear();assert.equal(d.querySelector('#fields').children.length,0);assert.equal(d.querySelector('#content').children.length,0);assert.equal(ui.records.length,0);assert.equal(d.querySelector('dialog').open,false);
 });
 test('all nine sections render empty states and each record type can be edited',()=>{
  const {ui,d}=setup();for(let i=0;i<9;i++){ui.go(i);assert.ok(d.querySelector('#content').children.length);}
  for(const kind of ['staff','task','meeting','project','hr','training','protocol','finance','note']){ui.openEditor(kind);assert.ok(d.querySelector('[name=title]'));ui.closeEditor();}
 });
 test('linked checklist changes save to original record and archive is reversible',async()=>{
- const {ui,d,saved}=setup();const r={...blank('training'),id:'t',title:'Training',personId:'s',steps:[{text:'Handoff',done:false}],version:1};ui.setRecords([{...blank('staff'),id:'s',title:'Person'},r]);ui.go(4,'s');const input=d.querySelector('#content input[type=checkbox]');input.click();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(saved[0].steps[0].done,true);assert.equal(saved[0].id,'t');
+ const {ui,d,saved}=setup();const r={...blank('training'),id:'t',title:'Training',personId:'s',steps:[{text:'Handoff',done:false}],version:1};ui.setRecords([{...blank('staff'),id:'s',title:'Person'},r]);ui.go(5,'s');const input=d.querySelector('#content input[type=checkbox]');input.click();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(saved[0].steps[0].done,true);assert.equal(saved[0].id,'t');
  const archived={...saved[0],status:'archived'};await ui.update(archived,d.createElement('button'));assert.equal(saved[1].status,'archived');await ui.update({...saved[1],status:'active'},d.createElement('button'));assert.equal(saved[2].status,'active');
 });
 
@@ -60,8 +60,8 @@ test('Library PDFs link to staff training without new checklist fields',async()=
  ui.openEditor('protocol');assert.ok(d.querySelector('#library-file'));set('title','Opening');set('category','Printable checklists');await ui.saveEditor();
  ui.openEditor('training');assert.equal(d.querySelector('#field-steps'),null);
  set('title','Reception');set('libraryId',saved[0].id);set('assessment','Needs practice');await ui.saveEditor();
- ui.go(6);assert.match(d.querySelector('#content').textContent,/Library: Opening/);
- ui.go(7);assert.match(d.querySelector('#content').textContent,/Opening/);
+ ui.go(4);assert.match(d.querySelector('#content').textContent,/Library: Opening/);
+ ui.go(6);assert.match(d.querySelector('#content').textContent,/Opening/);
 });
 
 test('single steps have no bar; longer projects count all steps in both views',()=>{
@@ -106,4 +106,11 @@ test('Meetings plus offers both record types without a separate card',()=>{
    ui.closeEditor();
  }
  ui.go(0);add.click();assert.equal(ui.editing.kind,'task');
+});
+
+test('navigation order matches section headings',()=>{
+ const {d}=setup();
+ const tabs=[...d.querySelectorAll('nav button')].slice(4);
+ assert.deepEqual(tabs.map(b=>b.textContent),['Training','Staff Directory','Protocols & Library','HR','Financials']);
+ for(const b of tabs){b.click();assert.equal(d.querySelector('#heading').textContent,b.textContent);}
 });

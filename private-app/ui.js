@@ -4,10 +4,10 @@ export const SECTIONS = [
   ['Calendar',null,'Connect only the dedicated Urban account and choose its work calendar.'],
   ['Meetings & Notes','meeting','Meeting agendas, notes and follow-ups.'],
   ['Projects & Goals','project','Current projects, checklist progress and goals for later.'],
+  ['Training','training','Track staff progress, competency and retraining dates.'],
   ['Staff Directory','staff','Individual profiles and the records linked to each person.'],
-  ['HR','hr','Private onboarding, review and leave notes.'],
-  ['Staff Training','training','Track staff progress, competency and retraining dates.'],
   ['Protocols & Library','protocol','Find printable checklists, forms and procedures.'],
+  ['HR','hr','Private onboarding, review and leave notes.'],
   ['Financials','finance','Expenses and financial review notes.']
 ];
 export class WorkspaceUI {
@@ -47,7 +47,7 @@ export class WorkspaceUI {
     this.$('#description').hidden=this.active===1;
     this.$('#calendar-settings')?.remove();
     if(this.active===1){this.renderCalendar();return;}
-    if(this.personId && this.active===4){this.renderPerson();return;}
+    if(this.personId && kind==='staff'){this.renderPerson();return;}
     let records=filtered(this.records,{kind,team:this.$('#team').value,query:this.$('#search').value,archived:this.$('#archived').checked});
     if(kind==='protocol'){
       const bar=this.card('Document type',true);
@@ -92,7 +92,7 @@ export class WorkspaceUI {
     this.el('span',record.team,tags,'tag');this.el('span',record.status,tags,record.status==='active'?'tag is-active':'tag');
     if(record.repeat!=='none')this.el('span',`Repeats ${record.repeat}`,tags,'tag');
     if(record.due){this.el('p',`${record.kind==='meeting'?'Meeting':'Due'}: ${record.due.replace('T',' · ')}`,a,'record-meta');if(record.due.slice(0,10)<dateString(new Date())&&record.status==='active')this.el('span','Overdue',tags,'tag overdue');}
-    if(record.personId){const person=this.records.find(r=>r.id===record.personId&&r.kind==='staff');if(person)this.button(a,`Staff: ${person.title}`,()=>this.go(4,person.id));}
+    if(record.personId){const person=this.records.find(r=>r.id===record.personId&&r.kind==='staff');if(person)this.button(a,`Staff: ${person.title}`,()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff'),person.id));}
     if(record.kind==='finance')this.el('p',record.amount.toFixed(2),a,'metric');
     if(!linked && record.body){const details=this.el('details','',a);this.el('summary',record.kind==='protocol'?'Read protocol':'Read details / notes',details);this.el('p',record.body,details,'body-copy');}
     if(record.kind==='protocol'){
@@ -139,7 +139,7 @@ export class WorkspaceUI {
     }
     const actions=this.el('div','',a,'actions');
     if(linked){this.button(actions,'Edit project',()=>this.openEditor('project',record));return;}
-    if(record.kind==='staff')this.button(actions,'Open profile',()=>this.go(4,record.id),true);
+    if(record.kind==='staff')this.button(actions,'Open profile',()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff'),record.id),true);
     this.button(actions,'Edit',()=>this.openEditor(record.kind,record));
     if(record.kind==='task' && record.status==='active'){
       const b=this.button(actions,record.repeat==='none'?'Complete task':'Complete occurrence',()=>this.update(completeTask(record),b));
@@ -154,7 +154,7 @@ export class WorkspaceUI {
   renderPerson(){
     const person=this.records.find(r=>r.id===this.personId&&r.kind==='staff');
     if(!person){this.personId='';this.render();return;}
-    const intro=this.card('Individual staff profile',true);this.button(intro,'Back to staff directory',()=>this.go(4));
+    const intro=this.card('Individual staff profile',true);this.button(intro,'Back to staff directory',()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff')));
     this.el('p','Staff details and all linked HR, training, meeting and task records.',intro,'muted');
     this.renderRecord(person);
     const actions=this.card('Add a record for this person',true);
