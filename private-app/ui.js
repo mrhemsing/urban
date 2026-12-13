@@ -1,3 +1,4 @@
+import {returnOptions} from './domain.js';
 import {attachmentKinds,categories,TEAMS, LABELS, blank, validate, dateString, completeTask, stepsFromText, filtered} from './domain.js';
 export const SECTIONS = [
   ['Today & Tasks','task','One-off and repeating tasks. Completing a repeat advances its due date.'],
@@ -8,7 +9,8 @@ export const SECTIONS = [
   ['Staff Directory','staff','Individual profiles and the records linked to each person.'],
   ['Protocols & Library','protocol','Find printable checklists, forms and procedures.'],
   ['HR','hr','Private onboarding, review and leave notes.'],
-  ['Financials','finance','Expenses and financial review notes.']
+  ['Financials','finance','Expenses and financial review notes.'],
+  ['Vendors & Reps','vendor','Check return policies and important vendor notes.']
 ];
 export class WorkspaceUI {
   constructor(document,store,calendar){
@@ -113,6 +115,7 @@ export class WorkspaceUI {
         if(!this.projectOrder)reorder.title='Waiting for saved priorities';
       }
     }
+    if(kind==='vendor') records.sort((a,b)=>a.title.localeCompare(b.title)||a.rep.localeCompare(b.rep));
     if(!records.length){const a=this.card('Nothing here yet',true);this.el('p','Add your first record, or adjust the team and search filters.',a,'muted');}
     if(this.active===8 && records.length){const a=this.card('Total shown expenses',true);this.el('p',new Intl.NumberFormat(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}).format(records.filter(r=>r.status!=='archived').reduce((total,r)=>total+r.amount,0)),a,'metric');this.el('p','Amounts use your clinic’s currency. This is an expense log, not a bank connection or accounting system.',a,'muted');}
     records.forEach(r=>this.renderRecord(r));
@@ -216,6 +219,11 @@ export class WorkspaceUI {
       if(record.due.slice(0,10)<dateString(new Date())&&record.status==='active')this.el('span','Overdue',tags,'tag overdue');
     }
     if(record.personId){const person=this.records.find(r=>r.id===record.personId&&r.kind==='staff');if(person)this.button(a,`Staff: ${person.title}`,()=>this.go(SECTIONS.findIndex(([,kind])=>kind==='staff'),person.id));}
+    if(record.kind==='vendor'){
+      if(record.rep||record.services)this.el('p',[record.rep,record.services].filter(Boolean).join(' · '),a,'record-meta');
+      this.el('span','Returns: '+record.returns,a.querySelector('.record-status'),'tag');
+      if(record.returnTerms)this.el('p',record.returnTerms,a,'body-copy');
+    }
     if(record.kind==='finance')this.el('p',record.amount.toFixed(2),a,'metric');
     if(!linked && record.body){const details=this.el('details','',a);this.el('summary',record.kind==='protocol'?'Read protocol':'Read details / notes',details);this.el('p',record.body,details,'body-copy');}
     if(attachmentKinds.includes(record.kind)&&record.files?.length){
@@ -322,19 +330,25 @@ export class WorkspaceUI {
   openEditor(kind,record=null){
     this.editing=structuredClone(record||blank(kind));this.$('#fields').replaceChildren();this.$('#form-error').textContent='';
     this.$('#editor-heading').textContent=`${record?.id?'Edit':'Add'} ${LABELS[kind].toLowerCase()}`;
-    const title=this.field('title',kind==='staff'?'Full name':'Title','text',this.editing.title);title.required=true;title.maxLength=160;
+    const title=this.field('title',kind==='staff'?'Full name':kind==='vendor'?'Vendor or rep name':'Title','text',this.editing.title);title.required=true;title.maxLength=160;
     this.field('team','Team','select',this.editing.team,TEAMS.map(t=>[t,t]));
     this.field('status','Status','select',this.editing.status,['active','later','done','archived'].map(s=>[s,s]));
-    if(kind!=='staff'){
+    if(kind==='vendor'){
+      for(const [key,label,type,max] of [['rep','Rep name','text',160],['services','Products / services','text',300]]){
+        this.field(key,label,type,this.editing[key]).maxLength=max;
+      }
+      this.field('returns','Accepts returns?','select',this.editing.returns,returnOptions.map(v=>[v,v]));
+      this.field('returnTerms','Return deadlines, conditions & exceptions','textarea',this.editing.returnTerms).maxLength=2000;
+    }else if(kind!=='staff'){
       const people=this.records.filter(r=>r.kind==='staff'&&(r.status!=='archived'||r.id===this.editing.personId));
       const choices=[['','Not linked to a person'],...people.map(p=>[p.id,p.title])];
       if(this.editing.personId&&!people.some(p=>p.id===this.editing.personId))choices.push([this.editing.personId,'Unavailable staff record']);
       this.field('personId','Staff member (optional)','select',this.editing.personId,choices);
     }
-    if(!['staff','note'].includes(kind))this.field('due',kind==='meeting'?'Date & time (your device timezone; calendar export lasts 1 hour)':kind==='training'?'Next review / retraining date':'Due / review date',''+(kind==='meeting'?'datetime-local':'date'),this.editing.due);
+    if(!['staff','note','vendor'].includes(kind))this.field('due',kind==='meeting'?'Date & time (your device timezone; calendar export lasts 1 hour)':kind==='training'?'Next review / retraining date':'Due / review date',''+(kind==='meeting'?'datetime-local':'date'),this.editing.due);
     if(kind==='task')this.field('repeat','Repeat','select',this.editing.repeat,['none','daily','weekly','monthly'].map(s=>[s,s]));
     if(kind==='finance'){const amount=this.field('amount','Expense amount (clinic currency)','number',this.editing.amount);amount.min=0;amount.max=1e9;amount.step='0.01';amount.required=true;}
-    const body=this.field('body',kind==='staff'?'Role, contact details & manager notes':kind==='protocol'?'Protocol text, owner & document references':'Notes / details','textarea',this.editing.body);body.maxLength=20000;
+    const body=this.field('body',kind==='vendor'?'Other important notes':kind==='staff'?'Role, contact details & manager notes':kind==='protocol'?'Protocol text, owner & document references':'Notes / details','textarea',this.editing.body);body.maxLength=20000;
     if(attachmentKinds.includes(kind)){
       const label=this.el('label','Attach files',this.$('#fields'));
       const input=this.el('input','',label);input.id='record-files';input.type='file';input.multiple=true;

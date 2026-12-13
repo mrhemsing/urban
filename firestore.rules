@@ -9,11 +9,14 @@ service cloud.firestore {
     }
     function validRecord(d) {
       return d.keys().hasAll(['kind', 'title', 'team', 'personId', 'body', 'status', 'due', 'repeat', 'amount', 'steps', 'version', 'createdAt', 'updatedAt'])
-        && d.keys().hasOnly(['kind', 'title', 'team', 'personId', 'body', 'status', 'due', 'repeat', 'amount', 'steps', 'version', 'createdAt', 'updatedAt','files','category','libraryId','trainedOn','assessment'])
+        && d.keys().hasOnly(['kind', 'title', 'team', 'personId', 'body', 'status', 'due', 'repeat', 'amount', 'steps', 'version', 'createdAt', 'updatedAt','files','category','libraryId','trainedOn','assessment','rep','returns','returnTerms','services'])
         && d.get('files',[]) is list && d.get('files',[]).size() <= 500
         && d.get('category','') is string && d.get('libraryId','') is string
         && d.get('trainedOn','') is string && d.get('assessment','') is string
-        && d.kind in ['staff', 'task', 'meeting', 'project', 'hr', 'training', 'protocol', 'finance', 'note']
+        && d.kind in ['staff', 'task', 'meeting', 'project', 'hr', 'training', 'protocol', 'finance', 'note', 'vendor']
+        && (d.kind == 'vendor' ? (d.rep is string && d.rep.size() <= 160 && d.returns in ['Not confirmed','Yes','No','Conditional']
+          && d.returnTerms is string && d.returnTerms.size() <= 2000 && d.services is string && d.services.size() <= 300)
+          : !d.keys().hasAny(['rep','returns','returnTerms','services']))
         && d.title is string && d.title.size() > 0 && d.title.size() <= 160
         && d.team in ['All teams', 'CSR', 'Technicians', 'Vets', 'VA']
         && d.personId is string && d.personId.size() <= 128

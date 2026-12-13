@@ -1,11 +1,12 @@
 export const TEAMS = ['All teams', 'CSR', 'Technicians', 'Vets', 'VA'];
-export const KINDS = ['staff','task','meeting','project','hr','training','protocol','finance','note'];
+export const returnOptions=['Not confirmed','Yes','No','Conditional'];
+export const KINDS = ['staff','task','meeting','project','hr','training','protocol','finance','note','vendor'];
 export const STATUSES = ['active','later','done','archived'];
-export const LABELS = {staff:'Staff member',task:'Task',meeting:'Meeting',project:'Project',hr:'HR record',training:'Training record',protocol:'Library item',finance:'Expense',note:'Note'};
+export const LABELS = {staff:'Staff member',task:'Task',meeting:'Meeting',project:'Project',hr:'HR record',training:'Training record',protocol:'Library item',finance:'Expense',note:'Note',vendor:'Vendor / rep'};
 export const attachmentKinds=['hr','finance','meeting','note'];
 export const categories=['Printable checklists','Protocols & procedures','Training materials','Forms & templates','Clinic policies'];
 export function blank(kind) {
-  return {...(kind==='protocol'?{category:categories[1],files:[]}:kind==='training'?{libraryId:'',trainedOn:'',assessment:''}:{}),kind,title:'',team:'All teams',personId:'',body:'',status:'active',due:'',repeat:'none',amount:0,steps:[],version:0};
+  return {...(kind==='vendor'?{rep:'',returns:returnOptions[0],returnTerms:'',services:''}:kind==='protocol'?{category:categories[1],files:[]}:kind==='training'?{libraryId:'',trainedOn:'',assessment:''}:{}),kind,title:'',team:'All teams',personId:'',body:'',status:'active',due:'',repeat:'none',amount:0,steps:[],version:0};
 }
 export function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -14,6 +15,12 @@ export function validDate(value) {
   return date.getFullYear()===y && date.getMonth()===m-1 && date.getDate()===d;
 }
 export function validate(record) {
+  if(record.kind==='vendor'){
+    for(const [key,max] of Object.entries({rep:160,returnTerms:2000,services:300})){
+      if(typeof record[key]!=='string'||record[key].length>max)throw Error('Check vendor details.');
+    }
+    if(!returnOptions.includes(record.returns))throw Error('Choose a return policy.');
+  }
   if (!KINDS.includes(record.kind)) throw new Error('Choose a valid record type.');
   if (!record.title?.trim() || record.title.length > 160) throw new Error('Enter a title of 1–160 characters.');
   if (!TEAMS.includes(record.team) || !STATUSES.includes(record.status)) throw new Error('Choose a valid team and status.');
@@ -57,7 +64,7 @@ export function stepsFromText(text, previous=[]) {
 }
 export function filtered(records,{kind,team='All teams',query='',personId='',archived=false}) {
   const q=query.trim().toLowerCase();
-  return records.filter(r=>(!kind || r.kind===kind) && (archived || r.status!=='archived') && (team==='All teams'||r.team===team||r.team==='All teams') && (!personId||r.personId===personId) && `${r.title} ${r.body} ${r.category||""} ${r.files?.map(f=>f.name).join(' ')||''}`.toLowerCase().includes(q));
+  return records.filter(r=>(!kind || r.kind===kind) && (archived || r.status!=='archived') && (team==='All teams'||r.team===team||r.team==='All teams') && (!personId||r.personId===personId) && `${r.title} ${r.body} ${r.kind==="vendor"?[r.rep,r.returns,r.returnTerms,r.services].join(" "):""} ${r.category||""} ${r.files?.map(f=>f.name).join(' ')||''}`.toLowerCase().includes(q));
 }
 export function meetingEvent(record) {
   validate(record);

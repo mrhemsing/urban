@@ -24,9 +24,9 @@ test('save failures keep editor open and preserve unsaved work',async()=>{
 test('renders hostile record text without HTML interpretation and clears sensitive editor on signout',()=>{
  const {d,ui}=setup();const r={...blank('staff'),id:'a',title:'<img src=x onerror=alert(1)>',body:'<script>test</script>',version:1};ui.setRecords([r]);ui.go(5);assert.equal(d.querySelectorAll('#content img,#content script').length,0);ui.openEditor('staff',r);ui.clear();assert.equal(d.querySelector('#fields').children.length,0);assert.equal(d.querySelector('#content').children.length,0);assert.equal(ui.records.length,0);assert.equal(d.querySelector('dialog').open,false);
 });
-test('all nine sections render empty states and each record type can be edited',()=>{
- const {ui,d}=setup();for(let i=0;i<9;i++){ui.go(i);assert.ok(d.querySelector('#content').children.length);}
- for(const kind of ['staff','task','meeting','project','hr','training','protocol','finance','note']){ui.openEditor(kind);assert.ok(d.querySelector('[name=title]'));ui.closeEditor();}
+test('all ten sections render empty states and each record type can be edited',()=>{
+ const {ui,d}=setup();for(let i=0;i<10;i++){ui.go(i);assert.ok(d.querySelector('#content').children.length);}
+ for(const kind of ['staff','task','meeting','project','hr','training','protocol','finance','note','vendor']){ui.openEditor(kind);assert.ok(d.querySelector('[name=title]'));ui.closeEditor();}
 });
 test('linked checklist changes save to original record and archive is reversible',async()=>{
  const {ui,d,saved}=setup();const r={...blank('training'),id:'t',title:'Training',personId:'s',steps:[{text:'Handoff',done:false}],version:1};ui.setRecords([{...blank('staff'),id:'s',title:'Person'},r]);ui.go(5,'s');const input=d.querySelector('#content input[type=checkbox]');input.click();await new Promise(resolve=>setTimeout(resolve,0));assert.equal(saved[0].steps[0].done,true);assert.equal(saved[0].id,'t');
@@ -111,7 +111,7 @@ test('Meetings plus offers both record types without a separate card',()=>{
 test('navigation order matches section headings',()=>{
  const {d}=setup();
  const tabs=[...d.querySelectorAll('nav button')].slice(4);
- assert.deepEqual(tabs.map(b=>b.textContent),['Training','Staff Directory','Protocols & Library','HR','Financials']);
+ assert.deepEqual(tabs.map(b=>b.textContent),['Training','Staff Directory','Protocols & Library','HR','Financials','Vendors & Reps']);
  for(const b of tabs){b.click();assert.equal(d.querySelector('#heading').textContent,b.textContent);}
 });
 
@@ -133,7 +133,7 @@ test('profile plus shortcuts open each form linked to the selected staff member'
 test('refresh restores each tab and waits for profile data; sign-out clears the view',()=>{
  const {ui,d}=setup(),storage=d.defaultView.sessionStorage;
  ui.restoreView('owner',storage);
- for(let index=0;index<9;index++){
+ for(let index=0;index<10;index++){
    ui.go(index);
    const fresh=setup().ui;fresh.clear(false);fresh.restoreView('owner',storage);
    assert.equal(fresh.active,index);
@@ -219,4 +219,19 @@ test('remembering sign-in requires an explicit checkbox choice on a personal dev
  input.labels[0].click();
  assert.equal(input.checked,true);
  assert.match(d.querySelector('#remember-choice').textContent,/personal device/);
+});
+
+test('vendor return policies are visible, editable and searchable without contact fields',async()=>{
+ const {ui,d,set,saved}=setup();ui.go(9);d.querySelector('#add').click();
+ assert.equal(d.querySelector('[name=phone],[name=email]'),null);
+ assert.equal(d.querySelector('[name=returns]').value,'Not confirmed');
+ set('title','Supply Co');set('rep','Rae');set('services','Equipment');set('returns','Conditional');set('returnTerms','Unopened within 30 days');set('body','Minimum order');
+ await ui.saveEditor();assert.equal(saved[0].kind,'vendor');
+ assert.match(d.querySelector('.record-status').textContent,/Returns: Conditional/);
+ assert.match(d.querySelector('.record-card').textContent,/Unopened within 30 days/);
+ const search=d.querySelector('#search');
+ for(const q of ['rae','equipment','Supply','conditional','30 days','minimum','missing']){
+   search.value=q;search.oninput();assert.equal(d.querySelectorAll('.record-card').length,q==='missing'?0:1);
+ }
+ ui.openEditor('vendor',saved[0]);assert.equal(d.querySelector('[name=returns]').value,'Conditional');
 });

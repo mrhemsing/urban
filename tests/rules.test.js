@@ -99,3 +99,12 @@ test('project priorities sync only for owner and reject stale edits',async()=>{
    await assertFails(getDoc(doc(client,path)));await assertFails(setDoc(doc(client,path),{ids:[],version:3}));
  }
 });
+
+test('vendor policies are private and bounded',async()=>{
+ const path='users/owner/records/vendor';
+ const data={...record(),...blank('vendor'),title:'Supply Co',rep:'Rae',version:1};
+ await assertFails(setDoc(doc(db('owner'),path),{...data,returns:'Maybe'}));
+ await assertSucceeds(setDoc(doc(db('owner'),path),data));
+ await assertFails(getDoc(doc(db('other'),path)));
+ await assertFails(setDoc(doc(db('other'),path),data));
+});
