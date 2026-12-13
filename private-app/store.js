@@ -2,7 +2,7 @@ import {initializeApp} from 'firebase/app';
 import {getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, setPersistence, indexedDBLocalPersistence, browserSessionPersistence, reauthenticateWithPopup} from 'firebase/auth';
 import {getFirestore, doc, collection, getDoc, onSnapshot} from 'firebase/firestore';
 import {validate} from './domain.js';
-import {saveProjectOrder,writeRecord,readAttachment} from './data.js';
+import {saveTeams,saveProjectOrder,writeRecord,readAttachment} from './data.js';
 export async function createStore(config) {
   const app=initializeApp(config.firebase);
   const auth=getAuth(app);
@@ -19,7 +19,7 @@ export async function createStore(config) {
   let generation=0;
   return {
     link,
-    observe(onState,onData,onError,onOrder) {
+    observe(onState,onData,onError,onOrder,onTeams) {
       return onAuthStateChanged(auth,async user=>{
         const run=++generation;
         unsubscribe(); unsubscribe=()=>{}; current=null;
@@ -32,6 +32,9 @@ export async function createStore(config) {
           if(run!==generation) return;
           current=user;
           onState({state:'signed-in',email:user.email,uid:user.uid});
+          const stopTeams=onSnapshot(doc(db,'users',user.uid,'preferences','teams'),snap=>{
+            if(run===generation&&current===user)onTeams(snap.data()||{labels:{},version:0});
+          },()=>{if(run===generation&&current===user)onTeams(null);});
           const stopOrder=onSnapshot(doc(db,'users',user.uid,'preferences','projectOrder'),snap=>{
             if(run===generation&&current===user)onOrder(snap.data()||{ids:[],version:0});
           },()=>{if(run===generation&&current===user)onOrder(null);});
@@ -48,7 +51,7 @@ export async function createStore(config) {
             if(run!==generation) return;
             current=null; onData([]); onState({state:'denied'});onError(error);
           });
-          unsubscribe=()=>{stopOrder();stopRecords();};
+          unsubscribe=()=>{stopTeams();stopOrder();stopRecords();};
         }catch(error){if(run===generation){onState({state:'denied'});onError(error);}}
       });
     },
@@ -62,6 +65,10 @@ export async function createStore(config) {
       const blob=await readAttachment(db,current.uid,id,file);
       if(run!==generation||!current)throw Error('Sign-in changed.');
       return blob;
+    },
+    async saveTeams(labels,version){
+      if(!current)throw Error('Sign in first.');
+      await saveTeams(db,current.uid,labels,version);
     },
     async saveOrder(ids,version){
       if(!current)throw Error('Sign in first.');

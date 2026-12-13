@@ -108,3 +108,19 @@ test('vendor policies are private and bounded',async()=>{
  await assertFails(getDoc(doc(db('other'),path)));
  await assertFails(setDoc(doc(db('other'),path),data));
 });
+
+test('private versioned team names and personal biweekly tasks',async()=>{
+ const {saveTeams}=await import('../private-app/data.js');
+ const client=db('owner'),path='users/owner/preferences/teams',id='team_'+'a'.repeat(32);
+ const t={...record(),team:id,repeat:'biweekly',due:'2027-01-01'};
+ await assertFails(setDoc(doc(client,'users/owner/records/unknownTeam'),t));
+ await saveTeams(client,'owner',{[id]:'Office'},0);
+ await assertSucceeds(setDoc(doc(client,'users/owner/records/customTeam'),t));
+ await assertSucceeds(setDoc(doc(client,'users/owner/records/me'),{...t,team:'Me'}));
+ await saveTeams(db('owner'),'owner',{[id]:'Admin'},1);
+ if((await getDoc(doc(client,path))).data().labels[id]!=='Admin')throw Error('Not synced');
+ await assertFails(setDoc(doc(client,path),{labels:{[id]:'Old'},version:2}));
+ for(const other of [db('other'),db(null)]){
+  await assertFails(getDoc(doc(other,path)));await assertFails(setDoc(doc(other,path),{labels:{[id]:'Other'},version:3}));
+ }
+});

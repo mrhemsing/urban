@@ -1,4 +1,4 @@
-export const TEAMS = ['All teams', 'CSR', 'Technicians', 'Vets', 'VA'];
+export const TEAMS = ['All teams', 'Me', 'CSR', 'Technicians', 'Vets', 'VA'];
 export const returnOptions=['Not confirmed','Yes','No','Conditional'];
 export const KINDS = ['staff','task','meeting','project','hr','training','protocol','finance','note','vendor'];
 export const STATUSES = ['active','later','done','archived'];
@@ -23,10 +23,10 @@ export function validate(record) {
   }
   if (!KINDS.includes(record.kind)) throw new Error('Choose a valid record type.');
   if (!record.title?.trim() || record.title.length > 160) throw new Error('Enter a title of 1–160 characters.');
-  if (!TEAMS.includes(record.team) || !STATUSES.includes(record.status)) throw new Error('Choose a valid team and status.');
+  if ((!TEAMS.includes(record.team) && !(typeof record.team==='string' && /^team_[a-f0-9]{32}$/.test(record.team))) || !STATUSES.includes(record.status)) throw new Error('Choose a valid team and status.');
   if (typeof record.personId !== 'string' || record.personId.length>128) throw new Error('Choose a valid staff member.');
   if (typeof record.body !== 'string' || record.body.length > 20000) throw new Error('Notes must be under 20,000 characters.');
-  if (!['none','daily','weekly','monthly'].includes(record.repeat)) throw new Error('Choose a valid repeat interval.');
+  if (!['none','daily','weekly','biweekly','monthly'].includes(record.repeat)) throw new Error('Choose a valid repeat interval.');
   if (record.kind !== 'task' && record.repeat !== 'none') throw new Error('Only tasks can repeat.');
   if (record.due) {
     if (record.kind==='meeting') {
@@ -47,6 +47,7 @@ export function nextDue(value, cadence) {
   const [y,m,d] = value.split('-').map(Number);
   const date = new Date(y,m-1,d,12);
   if (cadence==='monthly') {date.setDate(1);date.setMonth(date.getMonth()+1);date.setDate(Math.min(d,new Date(date.getFullYear(),date.getMonth()+1,0).getDate()));}
+  else if (cadence==='biweekly') date.setDate(date.getDate()+14);
   else if (cadence==='daily'||cadence==='weekly') date.setDate(date.getDate()+(cadence==='daily'?1:7));
   else throw new Error('Choose a repeat interval.');
   return dateString(date);
@@ -64,7 +65,7 @@ export function stepsFromText(text, previous=[]) {
 }
 export function filtered(records,{kind,team='All teams',query='',personId='',archived=false}) {
   const q=query.trim().toLowerCase();
-  return records.filter(r=>(!kind || r.kind===kind) && (archived || r.status!=='archived') && (team==='All teams'||r.team===team||r.team==='All teams') && (!personId||r.personId===personId) && `${r.title} ${r.body} ${r.kind==="vendor"?[r.rep,r.returns,r.returnTerms,r.services].join(" "):""} ${r.category||""} ${r.files?.map(f=>f.name).join(' ')||''}`.toLowerCase().includes(q));
+  return records.filter(r=>(!kind || r.kind===kind) && (archived || r.status!=='archived') && (team==='All teams'||r.team===team||(team!=='Me'&&r.team==='All teams')) && (!personId||r.personId===personId) && `${r.title} ${r.body} ${r.kind==="vendor"?[r.rep,r.returns,r.returnTerms,r.services].join(" "):""} ${r.category||""} ${r.files?.map(f=>f.name).join(' ')||''}`.toLowerCase().includes(q));
 }
 export function meetingEvent(record) {
   validate(record);

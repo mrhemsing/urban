@@ -17,7 +17,7 @@ export class WorkspaceUI {
     this.d=document;this.store=store;this.calendar=calendar;this.records=[];this.active=0;this.personId='';this.editing=null;this.busy=false;this.session=0;
     this.content=this.$('#content');this.dialog=this.$('#editor');
     SECTIONS.forEach(([title],i)=>this.button(this.$('nav'),title,()=>this.go(i)));
-    TEAMS.forEach(team=>{const o=this.el('option',team,this.$('#team'));o.value=team;});
+    this.teamLabels=new Map(TEAMS.map(t=>[t,t]));this.fillTeams(this.$('#team'));
     this.$('#team').onchange=()=>{this.personId='';this.render();};
     this.$('#search').oninput=()=>this.render();this.$('#archived').onchange=()=>this.render();
     const picker=this.el('dialog','',this.d.body,'meeting-picker');
@@ -72,6 +72,7 @@ export class WorkspaceUI {
   }
   clear(forgetCalendar=true){
     if(forgetCalendar){try{this.viewStore?.removeItem('urban-view');}catch{}}
+    this.$('.teams-editor')?.remove();this.setTeams(null,false);this.$('#team').value='All teams';
     this.projectOrder=null;this.d.querySelector('.priority-editor')?.remove();
     this.viewOwner=null;this.pendingProfile='';this.active=0;this.calendarDate=null;this.calendarView=null;
     this.session++;if(this.picker.open)this.picker.close();this.d.querySelectorAll('.pdf-viewer').forEach(v=>v.close());this.records=[];this.personId='';this.editing=null;if(forgetCalendar)this.calendar.disconnect();else this.calendar.reset?.();this.dialog.close();this.$('#fields').replaceChildren();this.$('#search').value='';this.$('#identity').textContent='';this.content.replaceChildren();this.message('');}
@@ -214,7 +215,7 @@ export class WorkspaceUI {
         });
     }
     const tags=this.el('div','',a,'record-status');
-    if(record.kind!=='vendor')this.el('span',record.team,tags,'tag');
+    if(record.kind!=='vendor')this.el('span',this.teamLabels.get(record.team)||'Team',tags,'tag');
     this.el('span',record.status,tags,record.status==='active'?'tag is-active':'tag');
     if(record.repeat!=='none')this.el('span',`Repeats ${record.repeat}`,tags,'tag');
     if(record.due){
@@ -332,6 +333,59 @@ export class WorkspaceUI {
     if(choices){choices.forEach(([value,text])=>{const o=this.el('option',text,e);o.value=value;});}else if(type!=='textarea')e.type=type;
     e.value=value??'';return e;
   }
+  fillTeams(select,value=select.value){
+    select.replaceChildren();
+    for(const [id,label] of this.teamLabels)this.el('option',label,select).value=id;
+    if(value&&!this.teamLabels.has(value))this.el('option','Team (loading…)',select).value=value;
+    select.value=value||'All teams';
+  }
+  setTeams(settings,render=true){
+    this.teamSettings=settings;
+    this.teamLabels=new Map(TEAMS.map(t=>[t,t]));
+    for(const [id,label] of Object.entries(settings?.labels||{})){
+      if(id!=='All teams'&&id!=='Me'&&(TEAMS.includes(id)||/^team_[a-f0-9]{32}$/.test(id))&&typeof label==='string')this.teamLabels.set(id,label);
+    }
+    this.fillTeams(this.$('#team'));
+    const team=this.$('#field-team');
+    if(team){this.fillTeams(team);this.$('.manage-teams').disabled=!settings;}
+    if(render)this.render();
+  }
+  manageTeams(team){
+    const {version,labels}=this.teamSettings;
+    const dialog=this.el('dialog','',this.d.body,'teams-editor');
+    dialog.onclose=()=>dialog.remove();
+    this.el('h2','Manage teams',dialog);
+    const form=this.el('form','',dialog);
+    const choice=this.el('select','',this.el('label','Add or rename',form));
+    this.el('option','Add new team',choice).value='';
+    for(const [id,label] of this.teamLabels)if(!['All teams','Me'].includes(id))this.el('option',label,choice).value=id;
+    const input=this.el('input','',this.el('label','Team name',form));
+    input.required=true;input.maxLength=48;
+    choice.onchange=()=>{input.value=this.teamLabels.get(choice.value)||'';input.focus();};
+    const error=this.el('p','',form);error.setAttribute('role','alert');
+    const actions=this.el('div','',form,'actions');
+    const save=this.el('button','Save team',actions,'primary');save.type='submit';
+    const cancel=this.button(actions,'Cancel',()=>dialog.close());
+    dialog.oncancel=e=>{if(save.disabled)e.preventDefault();};
+    form.onsubmit=async e=>{
+      e.preventDefault();if(save.disabled)return;
+      const name=input.value.trim(),id=choice.value||'team_'+crypto.randomUUID().replaceAll('-','');
+      if(!name||[...this.teamLabels].some(([key,label])=>key!==id&&label.toLowerCase()===name.toLowerCase())){
+        error.textContent='Enter a unique team name.';return;
+      }
+      const updated={...labels,[id]:name};
+      save.disabled=cancel.disabled=choice.disabled=input.disabled=true;
+      try{
+        await this.store.saveTeams(updated,version);
+        if(!dialog.isConnected)return;
+        if((this.teamSettings?.version??0)<=version)this.setTeams({labels:updated,version:version+1});
+        if(!choice.value)team.value=id;
+        dialog.close();team.focus();
+      }catch(err){error.textContent=err.message;}
+      finally{save.disabled=cancel.disabled=choice.disabled=input.disabled=false;}
+    };
+    dialog.showModal();input.focus();
+  }
   openEvent(){
     const calendarId=this.calendar.calendar;
     if(!calendarId)return;
@@ -354,7 +408,12 @@ export class WorkspaceUI {
     this.$('#editor-heading').textContent=`${record?.id?'Edit':'Add'} ${LABELS[kind].toLowerCase()}`;
     const title=this.field('title',kind==='staff'?'Full name':kind==='vendor'?'Vendor name':'Title','text',this.editing.title);title.required=true;title.maxLength=160;
     if(kind==='vendor')this.field('rep','Rep name (optional)','text',this.editing.rep).maxLength=160;
-    if(kind!=='vendor')this.field('team','Team','select',this.editing.team,TEAMS.map(t=>[t,t]));
+    if(kind!=='vendor'){
+      const team=this.field('team','Team','select',this.editing.team,[]);
+      this.fillTeams(team,this.editing.team);
+      const manage=this.button(this.$('#fields'),'Manage teams',()=>this.manageTeams(team));
+      manage.className='manage-teams';manage.disabled=!this.teamSettings;
+    }
     this.field('status','Status','select',this.editing.status,['active','later','done','archived'].map(s=>[s,s]));
     if(kind==='vendor'){
       this.field('services','Products / services','text',this.editing.services).maxLength=300;
@@ -367,7 +426,7 @@ export class WorkspaceUI {
       this.field('personId','Staff member (optional)','select',this.editing.personId,choices);
     }
     if(!['staff','note','vendor'].includes(kind))this.field('due',kind==='meeting'?'Date & time (your device timezone; calendar export lasts 1 hour)':kind==='training'?'Next review / retraining date':'Due / review date',''+(kind==='meeting'?'datetime-local':'date'),this.editing.due);
-    if(kind==='task')this.field('repeat','Repeat','select',this.editing.repeat,['none','daily','weekly','monthly'].map(s=>[s,s]));
+    if(kind==='task')this.field('repeat','Repeat','select',this.editing.repeat,['none','daily','weekly','biweekly','monthly'].map(s=>[s,s==='biweekly'?'Biweekly (every 2 weeks)':s]));
     if(kind==='finance'){const amount=this.field('amount','Expense amount (clinic currency)','number',this.editing.amount);amount.min=0;amount.max=1e9;amount.step='0.01';amount.required=true;}
     const body=this.field('body',kind==='vendor'?'Other important notes':kind==='staff'?'Role, contact details & manager notes':kind==='protocol'?'Protocol text, owner & document references':'Notes / details','textarea',this.editing.body);body.maxLength=20000;
     if(attachmentKinds.includes(kind)){
@@ -385,7 +444,7 @@ export class WorkspaceUI {
     }
     if(kind==='training'){
       const items=this.records.filter(r=>r.kind==='protocol'&&(r.status!=='archived'||r.id===this.editing.libraryId));
-      const options=[['','No document'],...items.map(r=>[r.id,r.title+' · '+r.team])];
+      const options=[['','No document'],...items.map(r=>[r.id,r.title+' · '+(this.teamLabels.get(r.team)||'Team')])];
       if(this.editing.libraryId&&!items.some(r=>r.id===this.editing.libraryId))options.push([this.editing.libraryId,'Unavailable document']);
       this.field('libraryId','Library document','select',this.editing.libraryId,options);
       this.field('trainedOn','Training date','date',this.editing.trainedOn);

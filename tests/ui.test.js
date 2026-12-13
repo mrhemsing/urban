@@ -277,3 +277,23 @@ test('Today confirms before archiving the entire linked project',async()=>{
  assert.equal(saved[0].id,'p');assert.equal(saved[0].status,'archived');
  assert.equal(d.querySelector('.record-card'),null);
 });
+
+test('add and rename a team without losing a biweekly task draft or existing assignment',async()=>{
+ const {ui,d,set,saved}=setup();
+ const proto=d.defaultView.HTMLDialogElement.prototype;
+ proto.showModal=function(){this.open=true};proto.close=function(){this.remove()};
+ ui.store.saveTeams=async()=>{};
+ ui.setTeams({labels:{},version:0});ui.openEditor('task');set('title','Payroll');set('repeat','biweekly');set('due','2027-01-01');
+ assert.ok(d.querySelector('#field-team option[value=Me]'));
+ async function manage(id,name){
+   d.querySelector('.manage-teams').click();
+   const dlg=d.querySelector('.teams-editor[open]');
+   dlg.querySelector('select').value=id;dlg.querySelector('input').value=name;
+   await dlg.querySelector('form').onsubmit({preventDefault(){}});
+ }
+ await manage('','Office');const id=d.querySelector('#field-team').value;
+ assert.match(id,/^team_/);await ui.saveEditor();assert.equal(saved[0].team,id);assert.equal(saved[0].repeat,'biweekly');
+ ui.openEditor('task',saved[0]);await manage(id,'Admin');
+ assert.equal(d.querySelector('#field-team').value,id);assert.match(d.querySelector('.record-card').textContent,/Admin/);
+ assert.equal(d.querySelector('#field-title').value,'Payroll');
+});

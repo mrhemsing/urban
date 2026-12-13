@@ -22,3 +22,9 @@ test('filter excludes archived and isolates staff/team while including clinic-wi
 test('calendar export requires dated meeting and creates explicit one-hour event',()=>{
  assert.throws(()=>meetingEvent(task()));const event=meetingEvent({...blank('meeting'),title:'Meeting',due:'2026-12-15T10:30',body:'Agenda'});assert.equal(new Date(event.end.dateTime)-new Date(event.start.dateTime),3600000);assert.equal(event.description,'Agenda');
 });
+
+test('personal filter and biweekly recurrence across year boundary',()=>{
+ const t={...task(),team:'Me',repeat:'biweekly',due:'2026-12-24'};
+ validate(t);assert.equal(completeTask(t).due,'2027-01-07');
+ assert.deepEqual(filtered([t,task()],{team:'Me'}),[t]);
+});

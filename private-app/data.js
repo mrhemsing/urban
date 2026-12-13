@@ -66,3 +66,12 @@ export async function saveProjectOrder(db,uid,ids,version){
     tx.set(ref,{ids,version:version+1});
   });
 }
+
+export async function saveTeams(db,uid,labels,version){
+  const ref=doc(db,'users',uid,'preferences','teams');
+  await runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);
+    if((snap.data()?.version||0)!==version)throw Error('Teams changed on another device. Close and reopen Manage teams.');
+    tx.set(ref,{labels,version:version+1});
+  });
+}

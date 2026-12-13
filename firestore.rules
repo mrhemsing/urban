@@ -18,12 +18,12 @@ service cloud.firestore {
           && d.returnTerms is string && d.returnTerms.size() <= 2000 && d.services is string && d.services.size() <= 300)
           : !d.keys().hasAny(['rep','returns','returnTerms','services']))
         && d.title is string && d.title.size() > 0 && d.title.size() <= 160
-        && d.team in ['All teams', 'CSR', 'Technicians', 'Vets', 'VA']
+        && (d.team in ['All teams', 'Me', 'CSR', 'Technicians', 'Vets', 'VA'] || (d.team is string && d.team.matches('team_[a-f0-9]{32}') && d.team in get(/databases/$(database)/documents/users/$(request.auth.uid)/preferences/teams).data.labels))
         && d.personId is string && d.personId.size() <= 128
         && d.body is string && d.body.size() <= 20000
         && d.status in ['active', 'later', 'done', 'archived']
         && d.due is string && d.due.size() <= 16
-        && d.repeat in ['none', 'daily', 'weekly', 'monthly']
+        && d.repeat in ['none', 'daily', 'weekly', 'biweekly', 'monthly']
         && (d.kind == 'task' || d.repeat == 'none')
         && d.amount is number && d.amount >= 0 && d.amount <= 1000000000
         && d.steps is list && d.steps.size() <= 100
@@ -39,6 +39,15 @@ service cloud.firestore {
       allow create: if owner(uid) && request.resource.data.keys().hasOnly(['bytes'])
         && request.resource.data.bytes is bytes && request.resource.data.bytes.size() <= 655360
         && getAfter(/databases/$(database)/documents/users/$(uid)/records/$(id)).data.kind in ['protocol','hr','finance','meeting','note'];
+    }
+    match /users/{uid}/preferences/teams {
+      allow get: if owner(uid);
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(['labels','version'])
+        && request.resource.data.labels is map && request.resource.data.labels.size() <= 100
+        && request.resource.data.version is int
+        && request.resource.data.version == (resource == null ? 1 : resource.data.version + 1)
+        && (resource == null || request.resource.data.labels.keys().hasAll(resource.data.labels.keys()));
     }
     match /users/{uid}/preferences/projectOrder {
       allow get: if owner(uid);
