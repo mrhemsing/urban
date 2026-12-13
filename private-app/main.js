@@ -21,7 +21,7 @@ async function main(){
 
     }
     $('#login').onclick=async()=>{try{$('#login').disabled=true;await store.login($('#remember').checked);}catch(error){ui.message(error.code==='auth/popup-closed-by-user'?'Sign-in cancelled.':error.code==='auth/popup-blocked'?'Allow the Google sign-in popup, then try again.':'Google sign-in could not finish. Check the account and app setup, then try again.');}finally{$('#login').disabled=false;}};
-    $('#logout').onclick=async()=>{ui.clear();$('#app').hidden=true;try{await store.logout();}catch{ui.message('Sign-out did not finish. Try again or clear this site's data before leaving the device.');}};
+    $('#logout').onclick=async()=>{ui.clear();$('#app').hidden=true;try{await store.logout();}catch{ui.message('Sign-out did not finish. Try again or clear site data before leaving the device.');}};
     store.observe(state=>{
       const allowed=state.state==='signed-in';
       $('#remember-choice').hidden=state.state==='checking'||allowed;
